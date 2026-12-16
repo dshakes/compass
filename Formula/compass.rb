@@ -8,8 +8,8 @@
 class Compass < Formula
   desc "Measured guardrails, a budget cap, and a self-fixing loop for AI coding agents"
   homepage "https://github.com/dshakes/compass"
-  url "https://github.com/dshakes/compass/archive/refs/tags/v2.4.0.tar.gz"
-  sha256 "bb46edaade3b85dc7ceac453b79c5396e3f7c570f11e2136af095b1243dd677a"
+  url "https://github.com/dshakes/compass/archive/refs/tags/v2.5.0.tar.gz"
+  sha256 "7569f452c36e34aa5cae6d9d7f04b83a3d45039cf2a0ab6ec1346a650a68a2a3"
   license "MIT"
   head "https://github.com/dshakes/compass.git", branch: "main"
 
