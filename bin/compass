@@ -84,6 +84,11 @@ usage: compass <command> [args]
                            The flow gate: once a session has read untrusted content (web,
                            MCP, a fetch), outbound actions warn — or ask, under strict.
                            No arg = policy, egress allowlist, recent gated actions.
+  pin     [check|status] [--live]
+                           Tool pinning (rug-pull defense): hash MCP launch specs and skill/
+                           agent/command/hook/plugin files into ~/.compass/pins.json; a
+                           mismatch warns (asks, under strict) before the tool runs.
+                           --live also hashes stdio servers' tool descriptions (spawns them).
   redteam [--eval|--scan] [--json]
                            Measure prompt-injection resistance: score the detectors
                            against the corpus (CI-gated) + scan this repo's untrusted
@@ -152,6 +157,7 @@ case "$cmd" in
   scan)     run scan "$@" ;;
   profile)  run profile "$@" ;;
   flow)     run flow "$@" ;;
+  pin)      run pin "$@" ;;
   redteam)  run redteam "$@" ;;
   verify)   exec "$SCRIPTS/verify-release.sh" "$@" ;;
   trace)    run trace "$@" ;;

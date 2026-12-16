@@ -4,6 +4,7 @@
       {
         "matcher": "*",
         "hooks": [
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/pin-check.sh", "timeout": 10 },
           { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/inject-context.sh", "timeout": 10 },
           { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/scan-untrusted-context.sh", "timeout": 15 }
         ]
@@ -28,6 +29,12 @@
         "matcher": "Bash|WebFetch|mcp__.*",
         "hooks": [
           { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/flow-gate.sh", "timeout": 10 }
+        ]
+      },
+      {
+        "matcher": "mcp__.*|Skill",
+        "hooks": [
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/pin-check.sh", "timeout": 10 }
         ]
       },
       {

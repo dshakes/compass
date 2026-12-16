@@ -612,12 +612,13 @@ Looked for, not found — with the caveat above:
 
 ### Not done / next
 
-- **Tool-definition pinning against rug pulls** — hash MCP tool descriptions and skill files at
-  session start, flag changes. Design only.
-- **Flow rules in other harnesses' hooks.** Their hooks can deny but not ask, so the strict
-  behaviour differs; Claude Code only for now.
+- **Tool-definition pinning** — shipped after this refresh as an opt-in lockfile
+  ([37](37-tool-pinning.md)); static by default, so a remote server's description change needs
+  `--live`.
+- **Flow rules in other harnesses' hooks** — adapters shipped ([36](36-flow-gate.md)); their hooks
+  can deny but not ask, and neither has been exercised in a live session yet.
 - **Mutation-testing gate for agent-written tests.** Weak tests let wrong patches pass; no
   primary source for the effect on agent-written tests was verified.
-- **Re-validate the PR workflows against the review action's new auto-mode default** before
-  bumping its pin.
+- **Review action past its defaults change.** The pin moved to the last release before the
+  change; crossing it (auto-mode default, restrictions on untrusted PRs) is still to do.
 - **Marketplace listing** — still a human step ([31](31-distribution.md)).

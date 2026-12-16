@@ -286,12 +286,15 @@ Combined with SLSA build provenance (already on every compass release), this
 closes the chain from "AI wrote this" to "here is the verifiable record."
 **Status:** shipped — `compass trace` is wired into the CLI and CI-gated (41/41 tests). ✅
 
-### 17. Tool-definition pinning 🔵  *(rug-pull defense)*
+### 17. Tool-definition pinning ✅  *(rug-pull defense)*
 A tool that was benign when you approved it can change later; a published result reports a
-97.6% attack success rate for that update path (arXiv 2611.01976). **Design only:** hash MCP
-tool descriptions and skill files at session start, keep a lockfile, and flag a mismatch before
-the tool runs. Not built, and the [flow gate](36-flow-gate.md) does not cover it.
-**Status:** design only. 🔵
+97.6% attack success rate for that update path (arXiv 2611.01976). **Shipped:** `compass pin`
+hashes MCP launch specs and skill/agent/command/hook/plugin files into a user-level lockfile
+(`~/.compass/pins.json`); `pin-check.sh` compares it at SessionStart and warns (asks, under
+`strict`) before a changed MCP server or skill runs. `compass pin --live` also hashes stdio
+servers' tool descriptions (experimental, CLI only). Detects change, not malice; without `--live`
+a remote server's description change is not seen. See [37](37-tool-pinning.md) and ADR-0010.
+**Status:** shipped (Claude Code only; `--live` experimental). ✅
 
 ---
 

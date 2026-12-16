@@ -180,6 +180,21 @@ $MARK_END
 TOML
 }
 
+# Codex hooks (flow gate): never clobber an existing hooks.json. The template's repo path is
+# rendered into ${COMPASS_HOME}/codex-hooks.json (writable even for a packaged install), which
+# is then placed like any other file. Codex asks you to trust the hook on first run (/hooks).
+place_codex_hooks() {
+  local dst="$1" home="${COMPASS_HOME:-$HOME/.compass}"
+  if [ -e "$dst" ] || [ -L "$dst" ]; then
+    if [ -L "$dst" ] && readlink "$dst" | grep -qF "$home/codex-hooks.json"; then run rm -f "$dst"; else say "kept existing ${dst#$HOME/} (add the flow gate by hand: codex/hooks.json)"; return; fi
+  fi
+  [ "$DRY" = 1 ] && { say "[dry-run] render codex/hooks.json -> ${home#$HOME/}/codex-hooks.json, place at ${dst#$HOME/}"; return; }
+  mkdir -p "$home"
+  python3 -c 'import sys;print(open(sys.argv[1]).read().replace("__COMPASS_REPO__",sys.argv[2]),end="")' \
+    "$CODEX_SRC/hooks.json" "$REPO" >"$home/codex-hooks.json" || { say "warn: could not render Codex hooks"; return; }
+  place "$home/codex-hooks.json" "$dst"
+}
+
 # Standalone spend cap: just budget-gate.sh (+ the lib/profiles it sources) under
 # ~/.compass/budget/. Touches NOTHING in ~/.claude — you paste the hook snippet yourself.
 if [ "$ONLY" = budget ]; then
@@ -224,6 +239,7 @@ if [ "$DO_CODEX" = 1 ]; then
   run mkdir -p "$CODEX_DST"
   merge_codex_profiles "$CODEX_DST/config.toml"   # never clobbers an existing config
   place "$CODEX_SRC/AGENTS.md" "$CODEX_DST/AGENTS.md"
+  place_codex_hooks "$CODEX_DST/hooks.json"
 fi
 
 if [ "$DO_GEMINI" = 1 ]; then

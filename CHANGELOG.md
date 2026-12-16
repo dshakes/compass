@@ -5,7 +5,21 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-16
+
 ### Added
+
+- **Tool pinning** (`claude/hooks/pin-check.sh`, `compass pin`, ADR-0010, `docs/37-tool-pinning.md`): a
+  lockfile (`~/.compass/pins.json`, user-level only) of hashes for MCP launch specs and the skill, agent,
+  command, hook-script and plugin files that define tool behaviour. SessionStart reports what differs;
+  a call to a changed MCP server or skill warns (default) or asks (`pin_enforce=1`, the `strict` profile).
+  Opt-in: nothing happens until you run `compass pin`. `--live` (experimental) also hashes each stdio
+  server's tool descriptions. Env and header values are never hashed or stored. It detects change, not
+  malice; a remote server's description change is not seen without `--live`.
+- **Flow gate adapters for two other agent CLIs** (`hooks/hooks.json` for the extension, `codex/hooks.json`
+  placed by `install.sh` only when no hooks file exists). Same rules; those harnesses cannot ask, so
+  `flow_enforce=1` denies. Tested against documented payload shapes only — not yet exercised inside a
+  live session of either CLI (docs/36).
 
 - **Flow gate** (`claude/hooks/flow-gate.sh`, ADR-0009, `docs/36-flow-gate.md`): a hook that never reads the
   payload. PostToolUse marks a session tainted when a tool returns outside content (web, MCP, a fetch,
@@ -16,7 +30,7 @@ All notable changes to this project are documented here. Format loosely follows
   merge found two bypasses (a multi-line command; `bash -c`/`eval`/absolute-path wrappers) — fixed, and
   now corpus rows; the PR cross-audit then found that default-allowlisted registries accepted uploads —
   the shipped allowlist is now read-only (loopback and your own entries are still trusted for writes). Not a sandbox; warn mode blocks nothing;
-  Claude Code only.
+  Claude Code first; see the adapters above.
 - **`compass flow`**, `compass flow --eval`, `compass flow allow HOST`, `compass flow check CMD`; status-line
   badge `⚑ untrusted`; policy keys `flow` (default 1) and `flow_enforce` (default 0, 1 under `strict`),
   tighten-only for a repo; user-level allowlist at `~/.compass/egress-allow`.
@@ -27,6 +41,7 @@ All notable changes to this project are documented here. Format loosely follows
   change for `strict` users, who will see new permission prompts (and denials in headless runs). An unattended
   loop that reads PR/issue text and then pushes (`pr-shepherd`, scheduled fix loops) is denied at the push under
   `strict`; run it under `standard` or export `COMPASS_FLOW_ENFORCE=0` for that job (docs/36).
+- `claude-code-action` pin moved to 1.0.265 (below the release that changes its security defaults).
 - Pricing table gained a Fable/Mythos 5.2 row; `compass gate` now prices current OpenAI and Gemini model ids.
 
 ## [2.4.0] - 2026-11-01

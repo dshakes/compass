@@ -21,6 +21,8 @@ The hooks contain no profile-specific code, so adding a profile means adding a f
 | `redteam_enforce` (prompt-injection hit blocks instead of warns) | 0 | 0 | **1** |
 | `flow` (track taint after untrusted input; warn before an outbound action — [36](36-flow-gate.md)) | 1 | 1 | 1 |
 | `flow_enforce` (that warning becomes a permission prompt; denied when headless) | 0 | 0 | **1** |
+| `pin` (compare pinned tool definitions at session start; warn before a changed MCP server or skill runs — [37](37-tool-pinning.md)) | 1 | 1 | 1 |
+| `pin_enforce` (that warning becomes a permission prompt; denied when headless) | 0 | 0 | **1** |
 | `max_usd` (session spend ceiling) | unset | unset | **10** |
 | `max_usd_day` (daily circuit breaker) | unset | **25** | **50** |
 | `fail_closed` (a crashed/missing/timed-out security hook blocks) | 0 | 0 | **1** |
@@ -66,7 +68,7 @@ With `onFailure` set, a hook that can't start, times out, prints invalid JSON or
 with a code other than 0 or 2 blocks the action.
 
 Under `fail_closed=1`, `compass profile strict` (and `install.sh`) render your settings
-with `onFailure: "block"` on `protect-paths`, `budget-gate` and `scan-prompt`, the
+with `onFailure: "block"` on `protect-paths`, `budget-gate`, `scan-prompt`, `flow-gate` and `pin-check`, the
 PreToolUse and UserPromptSubmit hooks where blocking stops something. The scripts'
 own fail-open behavior stays the same: a soft internal error still exits 0. The
 setting only changes what happens when the guardrail never got to decide. PostToolUse
@@ -81,6 +83,7 @@ your `claude` is new enough to honor it.
 | spend caps (`max_usd`, `max_usd_day`) | budget-gate hook | via `compass gate` | via `compass gate` |
 | prompt / tool-output / context injection scans | hooks | — | — |
 | `protect-paths` (secrets, catastrophic commands) | hook | — | — |
+| tool pinning (`pin`, `pin_enforce` — [37](37-tool-pinning.md)) | hook + `compass pin` | — | — |
 | `fail_closed` | rendered settings | — | — |
 | repo tighten-only override | yes | caps only, via gate | caps only, via gate |
 
