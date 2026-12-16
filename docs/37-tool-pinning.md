@@ -42,6 +42,7 @@ Each item is a sha256. File contents and env values are never stored.
 |---|---|---|
 | MCP server launch definition | `~/.claude.json` (user, and this project's entry), `~/.claude/settings*.json`, `<project>/.claude/settings*.json`, `<project>/.mcp.json` | type, command, args, url, and the **names** of env vars and headers |
 | Skills, agents, commands, hook scripts | `~/.claude/{skills,agents,commands,hooks}` (symlinks resolved) and `<project>/.claude/...` | every file under them, so `SKILL.md` and its siblings |
+| Instruction and style files | `CLAUDE.md` / `AGENTS.md` at the root of `~/.claude` and `<project>/.claude`, plus `output-styles/` and `workflows/` | the file contents |
 | Installed plugins | `~/.claude/plugins` | the plugin manifest, `.mcp.json`, `hooks.json`, and files under `skills/`, `agents/`, `commands/`, `hooks/` |
 | MCP tool definitions (`--live`) | the running stdio server | name + description + inputSchema, per tool |
 
@@ -58,6 +59,9 @@ gap: for each stdio server it spawns the configured command, sends `initialize` 
 JSON-RPC, and hashes each tool's name, description and input schema.
 
 - Only the CLI does this. Hooks never spawn a server and never touch the network.
+- **Only your user-level servers are started.** A project's `.mcp.json` is that repo's code, so its
+  servers are reported as "not started" unless you add `--project-servers` — do that only for a repo
+  you trust, never to inspect one you just cloned.
 - The server is started with its configured env, as a session would. Do not run `--live` against a
   server you would not start. Each server has a hard timeout (`--timeout SECS`, default 20) and its
   process group is killed afterwards.
@@ -88,6 +92,11 @@ hook is fail-open like every compass hook; under `compass profile strict` its wi
 - **It detects change; it does not judge it.** A malicious first version pinned by you stays pinned.
 - Env and header values are not hashed (above). A server changed by editing a file it loads, outside
   `~/.claude`, the project's `.claude/` and the plugin directory, is not seen.
-- Files over 2 MB and trees over 20,000 files are skipped.
+- A file over 2 MB is pinned by size and modification time, not content. A tree over 20,000 files
+  is only hashed up to that count.
+- `settings.json` (permissions and hook wiring) is not pinned: it changes every time you approve a
+  permission. `compass scan --config` audits it instead.
+- What the model is told at session start is a count by kind, never a file or server name — names
+  are attacker-chosen text. `compass pin check` in your terminal shows the names.
 - Defense-in-depth, not a sandbox. It composes with the [flow gate](36-flow-gate.md): pinning asks
   "is this the tool I approved?", the flow gate asks "can this action carry data out?".

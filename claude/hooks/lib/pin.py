@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """pin.py -- tool-definition pinning (rug-pull defense). Python 3 stdlib only.
 
-  pin.py write [--live]    hash everything that defines tool behaviour -> ${COMPASS_HOME}/pins.json
+  pin.py write [--live]    hash MCP launch specs + skill/agent/command/hook/plugin/instruction files -> ${COMPASS_HOME}/pins.json
   pin.py check [--live]    compare the world to the lockfile; exit 1 on drift, 2 if no lockfile
   pin.py status            what the lockfile covers
   --hook                   (check) machine output for pin-check.sh: status<TAB>kind<TAB>name<TAB>label
@@ -30,7 +30,8 @@ import sys
 import tempfile
 import time
 
-SUB = ("skills", "agents", "commands", "hooks")
+SUB = ("skills", "agents", "commands", "hooks", "output-styles", "workflows")
+TOP = ("CLAUDE.md", "AGENTS.md")  # instruction files at the root of ~/.claude and ./.claude
 SKIP = {".git", "node_modules", "__pycache__", ".venv", ".DS_Store"}
 MAX_FILES, MAX_BYTES = 20000, 2_000_000
 
@@ -50,6 +51,10 @@ def load(path):
         return j if isinstance(j, dict) else {}
     except (OSError, ValueError):
         return {}
+
+
+def show(s):  # anything printed to a terminal: no control or escape bytes
+    return re.sub(r"[^\x20-\x7e]", "?", str(s))
 
 
 def safe(s):  # names that reach a model-visible message or a drift file: no free text
@@ -130,10 +135,14 @@ def file_items(root, scope, disp, rels, want=None):
             if want and not want(parts):
                 continue
             try:
-                if os.path.getsize(full) > MAX_BYTES:
-                    continue
-                with open(full, "rb") as f:
-                    h = sha(f.read())
+                st = os.stat(full)
+                if st.st_size > MAX_BYTES:
+                    # ponytail: too big to read on every session start, so pin size+mtime.
+                    # Never drop it: a file padded past the cap must read as changed, not removed.
+                    h = sha(("oversize:%d:%d" % (st.st_size, st.st_mtime_ns)).encode())
+                else:
+                    with open(full, "rb") as f:
+                        h = sha(f.read())
             except OSError:
                 continue
             skill = plugin = ""
@@ -190,6 +199,8 @@ def snapshot(home, proj):
         )
     )
     items.update(file_items(os.path.join(proj, ".claude"), proj, "./.claude", SUB))
+    for root, scope, disp in ((os.path.join(home, ".claude"), "user", "~/.claude"), (os.path.join(proj, ".claude"), proj, "./.claude")):
+        items.update(file_items(root, scope, disp, [""], lambda parts: len(parts) == 1 and parts[0] in TOP))
     return items
 
 
@@ -286,7 +297,7 @@ def live_tools(d, cwd, timeout):
         p.wait()
 
 
-def live_items(home, proj, timeout):
+def live_items(home, proj, timeout, project_servers=False):
     items, skipped, seen = {}, {}, set()
     for scope, n, d in mcp_defs(home, proj):
         tag = "user" if scope == "user" else "project"
@@ -294,6 +305,10 @@ def live_items(home, proj, timeout):
         if skey in seen:
             continue
         seen.add(skey)
+        if scope != "user" and not project_servers:
+            # a repo's .mcp.json is the repo's code: never start it just because it is there
+            skipped[skey] = "project server, not started (--project-servers runs this repo's commands)"
+            continue
         tools, why = live_tools(d, proj, timeout)
         if tools is None:
             skipped[skey] = why
@@ -394,7 +409,7 @@ def main(argv):
     cur = snapshot(home, proj)
     skipped = {}
     if live and cmd in ("write", "check"):
-        extra, skipped = live_items(home, proj, timeout)
+        extra, skipped = live_items(home, proj, timeout, "--project-servers" in rest)
         cur.update(extra)
     if cmd == "write":
         write_lock(chome, proj, cur)
@@ -410,7 +425,7 @@ def main(argv):
             )
         )
         for k, why in sorted(skipped.items()):
-            print("  not checked live: %s -- %s" % (k.split("|", 2)[2], why))
+            print("  not checked live: %s -- %s" % (show(k.split("|", 2)[2]), why))
         return 0
     lock = load(lockpath(chome))
     if not lock.get("items"):
@@ -438,9 +453,9 @@ def main(argv):
             print("\t".join(row))
         return 1 if drift else 0
     for status, v in sorted(drift, key=lambda d: (d[0], d[1]["label"])):
-        print("  %-8s %s" % (status, v["label"]))
+        print("  %-8s %s" % (status, show(v["label"])))
     for k, why in sorted(skipped.items()):
-        print("  not checked: %s -- %s" % (k.split("|", 2)[2], why))
+        print("  not checked: %s -- %s" % (show(k.split("|", 2)[2]), why))
     if not live:
         print(
             "  (static check: a remote server's tool descriptions, or a package that changed behind an unchanged"

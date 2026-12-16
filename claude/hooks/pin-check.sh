@@ -54,8 +54,10 @@ if [ "$EVENT" = SessionStart ]; then
   n="$(printf '%s\n' "$out" | awk -F'\t' '{print $4}' | sort -u | wc -l | tr -d ' ')"
   compass_log_metric policy "pin: $n changed"
   compass_log_audit warn session-start pin-drift "$n pinned definition(s) differ: $labels"
+  # The model sees counts by kind, never names: a file or directory name is attacker-chosen text.
+  kinds="$(printf '%s\n' "$out" | awk -F'\t' '{k=$2; if(k=="mcp")k="MCP server"; c[k]++} END{for(k in c) printf "%d %s; ", c[k], k}')"
   mode="warns when it is called"; [ "$(compass_policy pin_enforce)" = 1 ] && mode="asks the user first when it is called"
-  emit_context "⚠ compass tool pinning: $n tool definition(s) differ from the lockfile you pinned — $labels Compass $mode (changed MCP servers and skills). Tell the user. They can review with 'compass pin check' and accept with 'compass pin'." SessionStart
+  emit_context "⚠ compass tool pinning: $n tool definition(s) differ from the lockfile you pinned (${kinds% }). Compass $mode (changed MCP servers and skills). Tell the user. They can review with 'compass pin check' and accept with 'compass pin'." SessionStart
 fi
 
 # PreToolUse: only drifted names matter.
@@ -68,11 +70,15 @@ case "$TOOL" in
 esac
 [ -n "$name" ] || exit 0
 hit=""
+# Compare MCP names with punctuation removed on both sides: how the harness spells an odd
+# server name inside mcp__<server>__ is not ours to guess, and a loose match only over-warns.
+[ "$kind" = mcp ] && name="$(printf '%s' "$name" | tr -cd 'A-Za-z0-9')"
 while IFS=$'\t' read -r k n; do
+  [ "$kind" = mcp ] && n="$(printf '%s' "$n" | tr -cd 'A-Za-z0-9')"
   case "$k:$kind" in
     skill:skill) [ "$n" = "$name" ] && hit="skill $n" ;;
-    mcp:mcp) { [ "$n" = "$name" ] || case "$name" in plugin_*_"$n") true ;; *) false ;; esac; } && hit="MCP server $n" ;;
-    plugin:mcp) case "$name" in plugin_"$n"_*) hit="plugin $n" ;; esac ;;
+    mcp:mcp) { [ "$n" = "$name" ] || case "$name" in plugin*"$n") true ;; *) false ;; esac; } && hit="MCP server $n" ;;
+    plugin:mcp) case "$name" in plugin"$n"*) hit="plugin $n" ;; esac ;;
   esac
   [ -n "$hit" ] && break
 done <"$DRIFT"
