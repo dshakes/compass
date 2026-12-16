@@ -31,7 +31,10 @@ import tempfile
 import time
 
 SUB = ("skills", "agents", "commands", "hooks", "output-styles", "workflows")
-TOP = ("CLAUDE.md", "AGENTS.md")  # instruction files at the root of ~/.claude and ./.claude
+TOP = (
+    "CLAUDE.md",
+    "AGENTS.md",
+)  # instruction files at the root of ~/.claude and ./.claude
 SKIP = {".git", "node_modules", "__pycache__", ".venv", ".DS_Store"}
 MAX_FILES, MAX_BYTES = 20000, 2_000_000
 
@@ -156,7 +159,7 @@ def file_items(root, scope, disp, rels, want=None):
                 i = parts.index("plugins")
                 plugin = parts[i + 1] if len(parts) > i + 2 else ""
             label = disp + "/" + rel.replace(os.sep, "/")
-            items["file|%s|%s" % ("user" if scope == "user" else "project", label)] = {
+            items["file|%s|%s" % (scope, label)] = {
                 "sha256": h,
                 "scope": scope,
                 "kind": "file",
@@ -179,7 +182,7 @@ def snapshot(home, proj):
     for scope, n, d in mcp_defs(home, proj):
         groups.setdefault((scope, n), []).append(sha(canon(norm(d))))
     for (scope, n), hs in groups.items():
-        tag = "user" if scope == "user" else "project"
+        tag = scope  # "user" or the project path: two repos never share a key
         items["mcp|%s|%s" % (tag, n)] = {
             "sha256": sha(canon(sorted(hs))),
             "scope": scope,
@@ -199,8 +202,27 @@ def snapshot(home, proj):
         )
     )
     items.update(file_items(os.path.join(proj, ".claude"), proj, "./.claude", SUB))
-    for root, scope, disp in ((os.path.join(home, ".claude"), "user", "~/.claude"), (os.path.join(proj, ".claude"), proj, "./.claude")):
-        items.update(file_items(root, scope, disp, [""], lambda parts: len(parts) == 1 and parts[0] in TOP))
+    for root, scope, disp in (
+        (os.path.join(home, ".claude"), "user", "~/.claude"),
+        (os.path.join(proj, ".claude"), proj, "./.claude"),
+    ):
+        for (
+            name
+        ) in TOP:  # read the two files directly: never walk the whole root for them
+            try:
+                with open(os.path.join(root, name), "rb") as f:
+                    h = sha(f.read(MAX_BYTES + 1))
+            except OSError:
+                continue
+            label = disp + "/" + name
+            items["file|%s|%s" % (scope, label)] = {
+                "sha256": h,
+                "scope": scope,
+                "kind": "file",
+                "name": "",
+                "plugin": "",
+                "label": label,
+            }
     return items
 
 
@@ -300,14 +322,16 @@ def live_tools(d, cwd, timeout):
 def live_items(home, proj, timeout, project_servers=False):
     items, skipped, seen = {}, {}, set()
     for scope, n, d in mcp_defs(home, proj):
-        tag = "user" if scope == "user" else "project"
+        tag = scope  # "user" or the project path: two repos never share a key
         skey = "mcp|%s|%s" % (tag, n)
         if skey in seen:
             continue
         seen.add(skey)
         if scope != "user" and not project_servers:
             # a repo's .mcp.json is the repo's code: never start it just because it is there
-            skipped[skey] = "project server, not started (--project-servers runs this repo's commands)"
+            skipped[skey] = (
+                "project server, not started (--project-servers runs this repo's commands)"
+            )
             continue
         tools, why = live_tools(d, proj, timeout)
         if tools is None:
