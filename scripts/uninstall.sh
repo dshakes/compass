@@ -63,6 +63,7 @@ for n in settings.json CLAUDE.md statusline.sh agents commands skills workflows 
   if [ -L "$t" ]; then rm -f "$t"; echo "removed ~/.claude/$n"; removed=$((removed+1)); fi
 done
 if [ -L "$HOME/.codex/AGENTS.md" ]; then rm -f "$HOME/.codex/AGENTS.md"; echo "removed ~/.codex/AGENTS.md"; removed=$((removed+1)); fi
+if [ -L "$HOME/.codex/hooks.json" ] && readlink "$HOME/.codex/hooks.json" | grep -q 'codex-hooks.json'; then rm -f "$HOME/.codex/hooks.json"; echo "removed ~/.codex/hooks.json"; removed=$((removed+1)); fi
 if [ -L "$HOME/.gemini/GEMINI.md" ]; then rm -f "$HOME/.gemini/GEMINI.md"; echo "removed ~/.gemini/GEMINI.md"; removed=$((removed+1)); fi
 # compass CLI: the ~/.local/bin symlink + the marker-tagged PATH line in the shell rc.
 if [ -L "$HOME/.local/bin/compass" ]; then rm -f "$HOME/.local/bin/compass"; echo "removed ~/.local/bin/compass"; removed=$((removed+1)); fi

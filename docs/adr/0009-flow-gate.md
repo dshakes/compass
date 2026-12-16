@@ -94,9 +94,21 @@ Add a **flow gate**: one hook on two events, with the rules in `lib/policy.sh` a
   (`compass sandbox`, or the harness sandbox's allowed-domains list). In warn mode it blocks
   nothing at all: it relies on the model heeding the warning, which is exactly what an injection
   attacks.
-- **Claude Code only, today.** `ask` is a Claude Code hook decision. The pure functions are
-  harness-neutral; wiring them into other harnesses' hook systems (which can deny but not ask) is
-  follow-up work, not part of this decision.
+- **Claude Code first.** `ask` is a Claude Code hook decision. The pure functions are
+  harness-neutral; see the addendum for Codex and Gemini.
 - **The corpus is self-authored.** 100% on it proves coverage of the cases we thought of. There is
   no public trace benchmark that runs offline without an agent in the loop; when one exists it
   becomes the held-out set, as with the injection corpus.
+
+## Addendum — Codex CLI and Gemini CLI
+
+`flow-gate.sh` takes a harness argument (`codex`, `gemini`; default Claude) that normalizes event
+and tool names and maps the outcome; `policy.sh` is untouched, so there is still one policy.
+Neither harness has `ask`, so `flow_enforce=1` becomes a **deny** whose reason names the way
+forward (`compass flow allow HOST`, or a lower profile). That is stricter than Claude's prompt:
+a human cannot approve in place. Codex cannot hook hosted tools, so web-search results never
+taint a Codex session; this is a limit of the harness, documented rather than worked around.
+The wiring is config only (`codex/hooks.json`, `hooks/hooks.json`). Neither was exercised
+through a live model-driven tool call when written; the adapters are scored on fixtures in
+`scripts/test-flow-gate.sh`. Not done: Codex `apply_patch`/file-write gating (not an egress
+channel) and per-harness corpora.
