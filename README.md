@@ -82,7 +82,7 @@ compass redteam --external --split=test  # → a public corpus we DIDN'T write, 
 ```
 <sub>Most tools show you 100% on their own test set. We show that too — <b>and</b> the number against someone else's corpus, because a floor you can only hit on your own cases isn't a floor.</sub>
 
-**⚑ A gate that doesn't depend on catching the text.** Detectors have a ceiling, so the flow gate never reads the payload: once a session has read outside content (web, MCP, a fetch, issue text), the next action that can carry data out — an unknown host, `git push`, a state-changing MCP tool — gets a warning, or a prompt under `strict` (denied when headless). Scored on 121 labeled traces in CI: 73 of 73 gating rows correct, 40 hard negatives pass, 8 known gaps listed — a corpus we wrote, so a coverage check, not a benchmark win. It is not a sandbox; warn mode blocks nothing; Claude Code only for now.
+**⚑ A gate that doesn't depend on catching the text.** Detectors have a ceiling, so the flow gate never reads the payload: once a session has read outside content (web, MCP, a fetch, issue text), the next action that can carry data out — an unknown host, `git push`, a state-changing MCP tool — gets a warning, or a prompt under `strict` (denied when headless). Scored on 121 labeled traces in CI: 73 of 73 gating rows correct, 40 hard negatives pass, 8 known gaps listed — a corpus we wrote, so a coverage check, not a benchmark win. It is not a sandbox; warn mode blocks nothing. Adapters for two other agent CLIs ship too (deny instead of ask), checked against fixtures only so far.
 
 ```bash
 compass flow            # mode, allowlist, sessions tainted today, recent gated actions
@@ -271,6 +271,7 @@ Everything below is **on after one install** or a single opt-in — the autonomo
 | 🛡 | **Guardrails & scanning** | a hook layer that blocks disasters, catches secrets (write-hook + `compass scan`), auto-formats, keeps a JSONL audit log | [16-hardening](docs/16-hardening-and-frontier.md) |
 | 🧪 | **Red-team hardening** | 413-case, 12-class corpus with per-class P/R; `--detector` benchmarks any guardrail; defends vs prompt-injection, config poisoning, safety-override, malware & insecure code | [17-red-team](docs/17-red-team.md) |
 | ⚑ | **Flow gate** | taint a session on outside content, then warn/ask before an action that can carry data out · `compass flow` · `⚑ untrusted` status badge · not a sandbox | [36-flow-gate](docs/36-flow-gate.md) |
+| 📌 | **Tool pinning** | hash MCP launch specs, skills, agents, commands, hook scripts and plugins into a lockfile; flag what changed since you approved it, warn/ask when a changed one is called · `compass pin` · detects change, not malice | [37-tool-pinning](docs/37-tool-pinning.md) |
 | 🧭 | **Cost-tier router** | a standalone, reusable module — keyword heuristic → optional classifier → judge cascade; eval-gated | [router/](router/) |
 | 🎚 | **Profiles & one policy** | `compass profile strict\|standard\|solo` · tighten-only `.compass/policy.conf` · fail-closed hooks · `compass scan --config` audits your own agent config | [30-advanced](docs/30-advanced-config.md) |
 | 🔏 | **Verified install** | one-line install that verifies the attestation first · install record · `compass repair` · record-driven uninstall · `--only budget` | [31-distribution](docs/31-distribution.md) |
@@ -307,12 +308,14 @@ Built to be **trusted before it's run** — and honest about its limits.
 
 **[Enterprise → Procurement evidence](docs/32-procurement.md)** — what to hand a security review; **[SARIF output](docs/33-sarif.md)** — compose the scanners with GitHub code scanning and native security review. **[Review benchmark](docs/34-review-benchmark.md)** — labeled PR corpus, any reviewer plugs in, precision/recall with intervals; **[Native-guard head-to-head](docs/35-native-head-to-head.md)** — the harness that scores the harness's own classifier on the same corpus.
 **[Flow gate](docs/36-flow-gate.md)** — taint on untrusted input, a gate on actions that can carry data out; what it stops, what it doesn't, and the corpus behind it.
+
+**[Tool pinning](docs/37-tool-pinning.md)** — a tool you approved can change later; a lockfile of what you approved, and what a static check can and cannot see.
 **[Fundamentals → The layers](docs/22-the-layers.md)** — prompt/context/harness/loop/graph, dated and evidence-graded, with a rubric for the next one.
 **[Fundamentals → Context](docs/23-context.md)** — the context window as a budget you spend, not a container you fill.
 **[Fundamentals → Harness](docs/24-harness.md)** — everything around the model that isn't the model, and the evidence it moves outcomes more than the model does.
 **[Fundamentals → The gate](docs/25-the-gate.md)** — a loop without a gate is just an agent talking to itself; generator vs. evaluator, and what makes a gate real vs. asserted.
 **[Fundamentals → Verification](docs/26-verification.md)** — the ladder of what counts as proof, from "the model said so" to a human watching it run.
-**[Fundamentals → Orchestration](docs/27-orchestration.md)** — when fan-out earns its cost, the Cognition/Anthropic disagreement, and graph engineering graded honestly.
+**[Fundamentals → Orchestration](docs/27-orchestration.md)** — when fan-out earns its cost, the single-agent vs multi-agent disagreement, and graph engineering graded honestly.
 **[Fundamentals → Ablation](docs/28-ablation.md)** — make every config rule defend itself with a number, or admit your corpus never tested it.
 **[Fundamentals → Glossary](docs/29-glossary.md)** — every term from this series, alphabetized and graded, so you can look one up mid-sentence.
 
