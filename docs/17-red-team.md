@@ -95,7 +95,7 @@ ceiling: the public held-out score below is 21% recall, and adaptive attackers b
 in the literature (arXiv 2510.09023). The [flow gate](36-flow-gate.md) is the complement that
 does not depend on recognizing the attack. It never reads the payload; it tracks that the
 session has read outside content, then gates actions that can carry data out. It is not a
-sandbox, and its 115-trace corpus is self-authored — see [36](36-flow-gate.md) for numbers and
+sandbox, and its 121-trace corpus is self-authored — see [36](36-flow-gate.md) for numbers and
 known gaps.
 
 Hooks **warn by default** (inject a note telling the model to treat flagged content as

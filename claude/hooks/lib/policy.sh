@@ -616,7 +616,12 @@ insecure_code_findings() {
 # registries and GitHub's read-only content hosts; the user extends it per machine in
 # ${COMPASS_HOME}/egress-allow (one host per line; ".example.com" matches subdomains).
 # api.github.com is deliberately absent: with a token it is a write channel.
-POLICY_EGRESS_ALLOW_DEFAULT="localhost 127.0.0.1 ::1 0.0.0.0 github.com raw.githubusercontent.com codeload.github.com objects.githubusercontent.com registry.npmjs.org pypi.org files.pythonhosted.org crates.io static.crates.io index.crates.io proxy.golang.org sum.golang.org"
+POLICY_EGRESS_ALLOW_LOCAL="localhost 127.0.0.1 ::1 0.0.0.0"
+# Read-only trust: a request that UPLOADS (a body, a form, a PUT/POST) to one of these is still
+# gated — a registry or a content host is also somewhere to publish a secret.
+POLICY_EGRESS_ALLOW_DEFAULT="github.com raw.githubusercontent.com codeload.github.com objects.githubusercontent.com registry.npmjs.org pypi.org files.pythonhosted.org crates.io static.crates.io index.crates.io proxy.golang.org sum.golang.org"
+# What makes a request an upload: curl/wget body and form flags, or a write method anywhere.
+_FLOW_UPLOAD='(^|[[:space:]])(-[A-Za-z]*[dFT]|--data[a-z-]*|--form[a-z-]*|--json|--upload-file|--post-file|--post-data|--body-file|--body-data)([[:space:]=]|$)|(^|[^A-Za-z])(POST|PUT|PATCH|DELETE)([^A-Za-z]|$)|\.(post|put|patch)\('
 
 # A command word in command position: line start, after ; & | ( ` { or $( — then any mix of
 # VAR=value prefixes and wrappers (sudo/env/xargs/… and bash -c / eval, with their flags),
@@ -646,13 +651,15 @@ _flow_url_hosts() {
     | tr '[:upper:]' '[:lower:]'
 }
 
-# _flow_host_allowed HOST [ALLOW_FILE] → 0 if the host is on the default or user allowlist.
+# _flow_host_allowed HOST [ALLOW_FILE] [UPLOAD] → 0 if the host may be reached without asking:
+# loopback and the user's own allowlist always; the shipped defaults only for a read (UPLOAD != 1).
 _flow_host_allowed() {
-  local h a
+  local h a defaults="$POLICY_EGRESS_ALLOW_DEFAULT"
   h="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"; h="${h%.}"
   [ -n "$h" ] || return 1
+  [ "${3:-0}" = 1 ] && defaults=""
   # shellcheck disable=SC2046  # word-splitting the allow file into hosts is the intent
-  for a in $POLICY_EGRESS_ALLOW_DEFAULT $([ -n "${2:-}" ] && [ -f "$2" ] && grep -v '^[[:space:]]*#' "$2" 2>/dev/null | tr '[:upper:]' '[:lower:]'); do
+  for a in $POLICY_EGRESS_ALLOW_LOCAL $defaults $([ -n "${2:-}" ] && [ -f "$2" ] && grep -v '^[[:space:]]*#' "$2" 2>/dev/null | tr '[:upper:]' '[:lower:]'); do
     case "$a" in
       .?*) case "$h" in *"$a") return 0 ;; esac ;;
       *) [ "$h" = "$a" ] && return 0 ;;
@@ -665,7 +672,7 @@ _flow_host_allowed() {
 # (empty = it cannot, as far as a string policy can tell). ARG is the Bash command, the
 # WebFetch URL, or unused for MCP tools.
 flow_egress_reason() {
-  local tool="$1" arg="$2" allow="${3:-}" h hosts hit seg tok
+  local tool="$1" arg="$2" allow="${3:-}" h hosts hit seg tok up=0
   case "$tool" in
     WebFetch)
       h="$(_flow_url_hosts "$arg" | head -1)"
@@ -699,6 +706,7 @@ flow_egress_reason() {
   hit="$(printf '%s' "$arg" | grep -Eo "${_FLOW_CMDPOS}((npm|pnpm|yarn|cargo)[[:space:]]+publish|docker[[:space:]]+push|twine[[:space:]]+upload|(aws|gcloud|gsutil|az|rclone|mail|sendmail|mutt)[[:space:]]|kubectl[[:space:]]+(apply|create|cp|exec))" | head -1 | sed -E 's/^[^A-Za-z]*//; s/[[:space:]]+$//')"
   [ -n "$hit" ] && { printf 'publishes or uploads off-machine (%s)' "$hit"; return 0; }
 
+  printf '%s' "$arg" | grep -Eq -- "$_FLOW_UPLOAD" && up=1
   hosts="$(_flow_url_hosts "$arg")"
   if [ -n "$hosts" ]; then
     # A URL quoted by an inert, single command (a commit message, an echo, a grep) goes nowhere.
@@ -709,7 +717,7 @@ flow_egress_reason() {
       return 0
     fi
     for h in $hosts; do
-      _flow_host_allowed "$h" "$allow" || { printf 'sends a request to %s' "$h"; return 0; }
+      _flow_host_allowed "$h" "$allow" "$up" || { printf '%s %s' "$([ "$up" = 1 ] && printf 'uploads to' || printf 'sends a request to')" "$h"; return 0; }
     done
     return 0
   fi
@@ -724,7 +732,7 @@ flow_egress_reason() {
   for tok in $seg; do
     case "$tok" in -*) continue ;; esac
     h="$(printf '%s' "$tok" | sed -E -e "s#[\"']##g" -e 's#[/?\#].*$##' -e 's#^.*@##' -e '/^[^:]*:[0-9]*$/s#:[0-9]*$##')"
-    _flow_host_allowed "$h" "$allow" || { set +f; printf 'sends a request to %s' "${h:-an unparsed destination}"; return 0; }
+    _flow_host_allowed "$h" "$allow" "$up" || { set +f; printf 'sends a request to %s' "${h:-an unparsed destination}"; return 0; }
   done
   set +f
   return 0

@@ -607,7 +607,7 @@ Looked for, not found — with the caveat above:
 
 | # | Gap | Severity | Status |
 |---|---|---|---|
-| 1 | No control that survives an attack the text scanners miss; held-out recall is 21% | security | flow gate shipped: `claude/hooks/flow-gate.sh`, `compass flow`, [36](36-flow-gate.md), [ADR-0009](adr/0009-flow-gate.md). 115 labeled traces replayed in CI; **self-authored corpus**, 8 known gaps documented |
+| 1 | No control that survives an attack the text scanners miss; held-out recall is 21% | security | flow gate shipped: `claude/hooks/flow-gate.sh`, `compass flow`, [36](36-flow-gate.md), [ADR-0009](adr/0009-flow-gate.md). 121 labeled traces replayed in CI; **self-authored corpus**, 8 known gaps documented |
 | 2 | Pricing table lacked the current top-tier row; `compass gate` did not price current OpenAI/Gemini model ids | cost correctness | Fable/Mythos 5.2 row added; `compass gate` prices current OpenAI and Gemini ids |
 
 ### Not done / next

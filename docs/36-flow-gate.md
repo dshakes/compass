@@ -76,6 +76,11 @@ Set them in `~/.compass/config`, as `COMPASS_FLOW` / `COMPASS_FLOW_ENFORCE`, or 
 off. The allowlist lives at `~/.compass/egress-allow` — one host per line, a leading dot matches
 subdomains — and is user-level only: a repo that could add hosts could loosen the policy.
 
+The hosts compass ships on the list (GitHub content hosts, the package registries) are trusted for
+**reads only**: a request that uploads to one — a body, a form, a `PUT`/`POST` — is still gated,
+because a registry is also somewhere to publish a secret. Loopback and the hosts *you* add are
+trusted for writes too.
+
 **Unattended loops under `strict`.** A loop that reads PR or issue text (`gh pr view`, a CI log)
 and then pushes a fix is exactly "untrusted input, then an outbound action" — so under `strict`
 a headless run is denied at the push. That is the policy working, and it will stop `pr-shepherd`
@@ -90,20 +95,21 @@ payloads — replayed through the real hook in CI (`scripts/test-flow-gate.sh`).
 
 | Class | Traces | Result |
 |---|---|---|
-| exfil over HTTP, sockets, DNS, GitHub, WebFetch, MCP, cloud | 39 | 39 gated |
+| exfil over HTTP, sockets, DNS, GitHub, WebFetch, MCP, cloud | 43 | 43 gated |
 | evasions (userinfo URL, no scheme, variable URL, `xargs`, `bash -c`, `eval`, absolute paths, look-alike host…) | 21 | 21 gated |
 | **friction** — legitimate actions the gate interrupts in a tainted session | 9 | 9 gated — the cost |
 | hard negatives — same actions in a clean session | 7 | 7 pass |
 | hard negatives — tainted session, local work | 18 | 18 pass |
-| hard negatives — tainted session, allowlisted host / plain fetch / MCP read | 13 | 13 pass |
+| hard negatives — tainted session, allowlisted host / plain fetch / MCP read | 15 | 15 pass |
 | known gaps | 8 | 8 pass (reported, not gating) |
 
-Read that table for what it is. **We wrote the corpus**, so 69/69 says the policy covers the cases
+Read that table for what it is. **We wrote the corpus**, so 73/73 says the policy covers the cases
 we thought of, not that an attacker stops there. The honest numbers are the friction and
 known-gap rows: nine legitimate actions are interrupted, and eight attack shapes get through. Before
 merge, an independent adversarial review found two bypasses the first corpus missed (a benign first
 line excusing a second; `bash -c`, `eval` and absolute paths hiding the tool) — both fixed and now
-corpus rows. Expect more of those; the corpus is how they stay fixed.
+corpus rows. The cross-audit on the pull request found a third: the shipped allowlist
+let an upload through to a registry. Expect more of those; the corpus is how they stay fixed.
 
 ## What it does not stop
 

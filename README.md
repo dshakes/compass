@@ -82,7 +82,7 @@ compass redteam --external --split=test  # → a public corpus we DIDN'T write, 
 ```
 <sub>Most tools show you 100% on their own test set. We show that too — <b>and</b> the number against someone else's corpus, because a floor you can only hit on your own cases isn't a floor.</sub>
 
-**⚑ A gate that doesn't depend on catching the text.** Detectors have a ceiling, so the flow gate never reads the payload: once a session has read outside content (web, MCP, a fetch, issue text), the next action that can carry data out — an unknown host, `git push`, a state-changing MCP tool — gets a warning, or a prompt under `strict` (denied when headless). Scored on 115 labeled traces in CI: 69 of 69 gating rows correct, 38 hard negatives pass, 8 known gaps listed — a corpus we wrote, so a coverage check, not a benchmark win. It is not a sandbox; warn mode blocks nothing; Claude Code only for now.
+**⚑ A gate that doesn't depend on catching the text.** Detectors have a ceiling, so the flow gate never reads the payload: once a session has read outside content (web, MCP, a fetch, issue text), the next action that can carry data out — an unknown host, `git push`, a state-changing MCP tool — gets a warning, or a prompt under `strict` (denied when headless). Scored on 121 labeled traces in CI: 73 of 73 gating rows correct, 40 hard negatives pass, 8 known gaps listed — a corpus we wrote, so a coverage check, not a benchmark win. It is not a sandbox; warn mode blocks nothing; Claude Code only for now.
 
 ```bash
 compass flow            # mode, allowlist, sessions tainted today, recent gated actions

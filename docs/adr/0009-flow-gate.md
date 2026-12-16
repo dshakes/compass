@@ -53,7 +53,8 @@ Add a **flow gate**: one hook on two events, with the rules in `lib/policy.sh` a
    `permissionDecision: "ask"` — a prompt that names the source and the destination; in a headless
    run nobody can answer, so the action is denied. Both keys are tighten-only for a repo.
 5. **The allowlist is user-level only** (`~/.compass/egress-allow`). A repo that adds a host is
-   loosening, so `.compass/policy.conf` cannot.
+   loosening, so `.compass/policy.conf` cannot. The shipped default hosts are trusted for reads only;
+   an upload to one is gated (found in cross-audit: a registry accepts uploads).
 6. **It is scored like everything else.** `scripts/flow-corpus.tsv` holds labeled *traces*
    (sequences of tool events), replayed through the real hook in CI: attacks by class, evasions,
    hard negatives, a `friction` class that counts legitimate egress the gate interrupts, and
