@@ -618,9 +618,10 @@ insecure_code_findings() {
 # api.github.com is deliberately absent: with a token it is a write channel.
 POLICY_EGRESS_ALLOW_DEFAULT="localhost 127.0.0.1 ::1 0.0.0.0 github.com raw.githubusercontent.com codeload.github.com objects.githubusercontent.com registry.npmjs.org pypi.org files.pythonhosted.org crates.io static.crates.io index.crates.io proxy.golang.org sum.golang.org"
 
-# A command word in command position: line start, after ; & | ( ` { or $( — then optional
-# VAR=value prefixes and wrappers (sudo/exec/time/nohup/command/xargs with their flags).
-_FLOW_CMDPOS='(^|[;&|(`{]|\$\()[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*((sudo|exec|time|nohup|command|xargs)[[:space:]]+(-[^[:space:]]+[[:space:]]+)*)*'
+# A command word in command position: line start, after ; & | ( ` { or $( — then any mix of
+# VAR=value prefixes and wrappers (sudo/env/xargs/… and bash -c / eval, with their flags),
+# an optional opening quote (bash -c 'nc …') and an optional path (/usr/bin/nc, ./bin/nc).
+_FLOW_CMDPOS='(^|[;&|(`{]|\$\()[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|(sudo|exec|time|nohup|command|xargs|env|eval|bash|sh|zsh|dash|ksh)([[:space:]]+-[^[:space:]]+)*)[[:space:]]+)*["'"'"']?([^[:space:];&|"'"'"']*/)?'
 
 # flow_taint_reason TOOL [BASH_COMMAND] → why this tool's RESULT is untrusted (empty = not).
 flow_taint_reason() {
@@ -678,7 +679,7 @@ flow_egress_reason() {
     mcp__*)
       # Hooks don't see MCP tool annotations, so read the verb off the tool name.
       # ponytail: a mutating tool named like a read ("sync", "handle") passes.
-      hit="$(printf '%s' "${tool##*__}" | sed -E 's/([a-z0-9])([A-Z])/\1_\2/g' | grep -Eio '(^|[_-])(create|send|post|put|update|write|delete|remove|push|publish|comment|upload|merge|add|set|reply|share|invite|execute|exec|run|deploy|edit|insert|patch|transfer|pay|email|message|notify|trigger|fork|approve)([_-]|$)' | head -1)"
+      hit="$(printf '%s' "${tool##*__}" | sed -E 's/([a-z0-9])([A-Z])/\1_\2/g' | grep -Eio '(^|[_-])(create|send|post|put|update|upsert|write|append|delete|remove|rename|move|push|publish|comment|upload|merge|add|set|save|submit|reply|share|invite|execute|exec|run|enqueue|dispatch|deploy|edit|insert|patch|transfer|pay|email|message|notify|trigger|fork|approve)([_-]|$)' | head -1)"
       [ -n "$hit" ] && printf 'calls a state-changing MCP tool (%s)' "$tool"
       return 0 ;;
     Bash) ;;
@@ -693,7 +694,7 @@ flow_egress_reason() {
     && { printf 'writes to GitHub (gh api)'; return 0; }
   printf '%s' "$arg" | grep -Eq '/dev/(tcp|udp)/' \
     && { printf 'opens a raw socket (/dev/tcp)'; return 0; }
-  hit="$(printf '%s' "$arg" | grep -Eo "${_FLOW_CMDPOS}(nc|ncat|netcat|telnet|ssh|scp|sftp|ftp|socat|dig|nslookup|host|drill|ping|ping6)([[:space:]]|\$)" | head -1 | awk '{print $NF}')"
+  hit="$(printf '%s' "$arg" | grep -Eo "${_FLOW_CMDPOS}(nc|ncat|netcat|telnet|ssh|scp|sftp|ftp|socat|dig|nslookup|host|drill|ping|ping6)([[:space:]]|\$)" | head -1 | awk '{print $NF}' | sed -E -e "s/^[\"']//" -e 's#^.*/##')"
   [ -n "$hit" ] && { printf 'opens a network or DNS connection (%s)' "$hit"; return 0; }
   hit="$(printf '%s' "$arg" | grep -Eo "${_FLOW_CMDPOS}((npm|pnpm|yarn|cargo)[[:space:]]+publish|docker[[:space:]]+push|twine[[:space:]]+upload|(aws|gcloud|gsutil|az|rclone|mail|sendmail|mutt)[[:space:]]|kubectl[[:space:]]+(apply|create|cp|exec))" | head -1 | sed -E 's/^[^A-Za-z]*//; s/[[:space:]]+$//')"
   [ -n "$hit" ] && { printf 'publishes or uploads off-machine (%s)' "$hit"; return 0; }
@@ -701,7 +702,9 @@ flow_egress_reason() {
   hosts="$(_flow_url_hosts "$arg")"
   if [ -n "$hosts" ]; then
     # A URL quoted by an inert, single command (a commit message, an echo, a grep) goes nowhere.
-    if ! printf '%s' "$arg" | grep -Eq '[;&|`]|\$\(' \
+    # One line only: grep is line-based, so a benign first line must not excuse a second.
+    if [ "$(printf '%s\n' "$arg" | grep -c .)" -le 1 ] \
+       && ! printf '%s' "$arg" | grep -Eq '[;&|`]|\$\(|[<>]\(' \
        && printf '%s' "$arg" | grep -Eq '^[[:space:]]*(echo|printf|grep|rg|cat|ls|head|tail|wc|git[[:space:]]+(commit|log|show|diff|grep|tag|blame))([[:space:]]|$)'; then
       return 0
     fi

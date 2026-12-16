@@ -5,6 +5,29 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+
+- **Flow gate** (`claude/hooks/flow-gate.sh`, ADR-0009, `docs/36-flow-gate.md`): a hook that never reads the
+  payload. PostToolUse marks a session tainted when a tool returns outside content (web, MCP, a fetch,
+  `gh` issue text); PreToolUse then warns (default) or asks (`flow_enforce=1`; denied when headless) before an
+  action that can carry data out. Scored in CI on `scripts/flow-corpus.tsv`, a **self-authored** corpus of
+  115 labeled traces: 69 gating rows all correct (60 attack/evasion gated, 9 friction traces gated on
+  purpose), 38 hard negatives pass, 8 known gaps documented. An independent adversarial review before
+  merge found two bypasses (a multi-line command; `bash -c`/`eval`/absolute-path wrappers) — fixed, and
+  now corpus rows. Not a sandbox; warn mode blocks nothing;
+  Claude Code only.
+- **`compass flow`**, `compass flow --eval`, `compass flow allow HOST`, `compass flow check CMD`; status-line
+  badge `⚑ untrusted`; policy keys `flow` (default 1) and `flow_enforce` (default 0, 1 under `strict`),
+  tighten-only for a repo; user-level allowlist at `~/.compass/egress-allow`.
+
+### Changed
+
+- **`strict` profile now asks before outbound actions after untrusted input** (`flow_enforce=1`): a behaviour
+  change for `strict` users, who will see new permission prompts (and denials in headless runs). An unattended
+  loop that reads PR/issue text and then pushes (`pr-shepherd`, scheduled fix loops) is denied at the push under
+  `strict`; run it under `standard` or export `COMPASS_FLOW_ENFORCE=0` for that job (docs/36).
+- Pricing table gained a Fable/Mythos 5.2 row; `compass gate` now prices current OpenAI and Gemini model ids.
+
 ## [2.4.0] - 2026-11-01
 
 ### Added

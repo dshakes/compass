@@ -137,6 +137,8 @@ changes you didn't hand-write and explain them), `schedule` (local cron routines
 
 Security evidence: `compass scan --config --sarif` and `compass audit-plugin --sarif` emit SARIF for GitHub code scanning ([33](33-sarif.md)); [32](32-procurement.md) answers a security review; web, shell and MCP tool results are scanned as untrusted; `compass redteam --external --split=test` prints the held-out score with its 95% interval (recall 21%, n=60, CI 13–34%).
 
+Flow gate: after a session reads outside content (web, MCP, a fetch, issue text), `compass flow` shows what was gated, and `compass profile strict` turns the warning into a prompt before an action that can carry data out ([36](36-flow-gate.md)). Not a sandbox.
+
 > **Running loops while you sleep?** See [the five moves of a loop](20-loops.md): wire
 > `morning-triage` for discovery, keep the acting evaluator gating each change, set
 > `COMPASS_MAX_USD_DAY` before the first unattended run, and make `compass digest` a daily habit

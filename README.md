@@ -64,7 +64,7 @@ Open a PR and compass **reviews it, security-checks it, runs the tests, cross-au
 
 ## Why it's different — measured, not vibes
 
-Every AI-agent config claims "safe" and "cheap." compass is the one that hands you the **number** — and lets a skeptic reproduce it in 30 seconds. Everyone has the same models; the edge is *configuration you can trust*. Five claims, five commands:
+Every AI-agent config claims "safe" and "cheap." compass is the one that hands you the **number** — and lets a skeptic reproduce it in 30 seconds. Everyone has the same models; the edge is *configuration you can trust*. Six claims, six commands:
 
 **🛡 Guardrails with a score.** Catastrophic commands and secret writes are blocked *before they run* — and the policy is eval-gated in CI, not asserted.
 
@@ -81,6 +81,18 @@ compass redteam --detector ./my-guardrail.sh   # → benchmark ANY guardrail on 
 compass redteam --external --split=test  # → a public corpus we DIDN'T write, held out: 100% precision, 21% recall (CI 13–34%)
 ```
 <sub>Most tools show you 100% on their own test set. We show that too — <b>and</b> the number against someone else's corpus, because a floor you can only hit on your own cases isn't a floor.</sub>
+
+**⚑ A gate that doesn't depend on catching the text.** Detectors have a ceiling, so the flow gate never reads the payload: once a session has read outside content (web, MCP, a fetch, issue text), the next action that can carry data out — an unknown host, `git push`, a state-changing MCP tool — gets a warning, or a prompt under `strict` (denied when headless). Scored on 115 labeled traces in CI: 69 of 69 gating rows correct, 38 hard negatives pass, 8 known gaps listed — a corpus we wrote, so a coverage check, not a benchmark win. It is not a sandbox; warn mode blocks nothing; Claude Code only for now.
+
+```bash
+compass flow            # mode, allowlist, sessions tainted today, recent gated actions
+compass flow --eval     # replay the labeled traces through the real hook
+compass profile strict  # warn → ask
+```
+
+<p align="center">
+  <a href="docs/36-flow-gate.md"><img src="assets/flow-gate.svg" alt="compass flow gate: outside content (web, search, MCP results, curl, gh issue view) marks the session tainted without the content being read; the next action is checked for a way out; local work, reads and allowlisted hosts pass, an outbound action warns by default or asks the human under strict." width="900"></a>
+</p>
 
 **💸 A budget ceiling that actually stops it.** Usage trackers *report* spend; compass *enforces* it — the session is **halted before the next tool call** once your dollar cap is reached. An agent can't quietly run up a $40 bill while you're away.
 
@@ -258,10 +270,11 @@ Everything below is **on after one install** or a single opt-in — the autonomo
 | 👥 | **The crew + workflows** | cost-tiered expert subagents · slash-commands · dynamic workflows that fact-check each other | [agents roster](docs/agents-roster.md) · [12](docs/12-every-agent.md) · [13](docs/13-workflows.md) |
 | 🛡 | **Guardrails & scanning** | a hook layer that blocks disasters, catches secrets (write-hook + `compass scan`), auto-formats, keeps a JSONL audit log | [16-hardening](docs/16-hardening-and-frontier.md) |
 | 🧪 | **Red-team hardening** | 413-case, 12-class corpus with per-class P/R; `--detector` benchmarks any guardrail; defends vs prompt-injection, config poisoning, safety-override, malware & insecure code | [17-red-team](docs/17-red-team.md) |
+| ⚑ | **Flow gate** | taint a session on outside content, then warn/ask before an action that can carry data out · `compass flow` · `⚑ untrusted` status badge · not a sandbox | [36-flow-gate](docs/36-flow-gate.md) |
 | 🧭 | **Cost-tier router** | a standalone, reusable module — keyword heuristic → optional classifier → judge cascade; eval-gated | [router/](router/) |
 | 🎚 | **Profiles & one policy** | `compass profile strict\|standard\|solo` · tighten-only `.compass/policy.conf` · fail-closed hooks · `compass scan --config` audits your own agent config | [30-advanced](docs/30-advanced-config.md) |
 | 🔏 | **Verified install** | one-line install that verifies the attestation first · install record · `compass repair` · record-driven uninstall · `--only budget` | [31-distribution](docs/31-distribution.md) |
-| 🧰 | **The compass CLI** | `onboard · impact · drift · scan · profile · redteam · audit-plugin · gate · sandbox · verify · repair · audit-log · spend · dashboard` | [11-using](docs/11-using-compass.md) |
+| 🧰 | **The compass CLI** | `onboard · impact · drift · scan · profile · flow · redteam · audit-plugin · gate · sandbox · verify · repair · audit-log · spend · dashboard` | [11-using](docs/11-using-compass.md) |
 | 🚦 | **Cross-agent enforcement** | `compass gate` — a localhost proxy that hard-caps spend for Codex/Gemini/any SDK, not just Claude Code | [02-cost](docs/02-cost-and-models.md) |
 | 🔍 | **Plugin-security scanner** | `compass audit-plugin` — vet a third-party plugin/marketplace (injection · tool-poisoning · unpinned MCP · fetch-exec) before you install it | [17-red-team](docs/17-red-team.md) |
 | 📋 | **Procurement evidence** | the five questions a security review asks, each answered with a local artifact: SIEM-exportable audit trail, OWASP Agentic mapping, SARIF from the scanners (`--sarif`), what a local-first layer can't claim | [32-procurement](docs/32-procurement.md) · [33-sarif](docs/33-sarif.md) |
@@ -293,6 +306,7 @@ Built to be **trusted before it's run** — and honest about its limits.
 **[Install → Distribution](docs/31-distribution.md)** — verified one-line install, install record, repair, uninstall, budget-only install.
 
 **[Enterprise → Procurement evidence](docs/32-procurement.md)** — what to hand a security review; **[SARIF output](docs/33-sarif.md)** — compose the scanners with GitHub code scanning and native security review. **[Review benchmark](docs/34-review-benchmark.md)** — labeled PR corpus, any reviewer plugs in, precision/recall with intervals; **[Native-guard head-to-head](docs/35-native-head-to-head.md)** — the harness that scores the harness's own classifier on the same corpus.
+**[Flow gate](docs/36-flow-gate.md)** — taint on untrusted input, a gate on actions that can carry data out; what it stops, what it doesn't, and the corpus behind it.
 **[Fundamentals → The layers](docs/22-the-layers.md)** — prompt/context/harness/loop/graph, dated and evidence-graded, with a rubric for the next one.
 **[Fundamentals → Context](docs/23-context.md)** — the context window as a budget you spend, not a container you fill.
 **[Fundamentals → Harness](docs/24-harness.md)** — everything around the model that isn't the model, and the evidence it moves outcomes more than the model does.
@@ -302,6 +316,6 @@ Built to be **trusted before it's run** — and honest about its limits.
 **[Fundamentals → Ablation](docs/28-ablation.md)** — make every config rule defend itself with a number, or admit your corpus never tested it.
 **[Fundamentals → Glossary](docs/29-glossary.md)** — every term from this series, alphabetized and graded, so you can look one up mid-sentence.
 
-[Philosophy](docs/00-philosophy.md) · [Architecture](docs/01-architecture.md) · [Cost & models](docs/02-cost-and-models.md) · [Customize](docs/03-customize.md) · [Advanced config](docs/30-advanced-config.md) · [Distribution](docs/31-distribution.md) · [MCP](docs/04-mcp.md) · [Plugin & team rollout](docs/05-plugin.md) · [LSP](docs/06-lsp.md) · [Practices](docs/07-practices.md) · [Defaults](docs/08-defaults.md) · [SDLC](docs/09-sdlc.md) · [Roadmap](docs/10-roadmap.md) · [Every agent](docs/12-every-agent.md) · [Workflows](docs/13-workflows.md) · [Fleet](docs/14-fleet.md) · [Competitive audit](docs/15-competitive-audit.md) · [Hardening](docs/16-hardening-and-frontier.md) · [Red-team](docs/17-red-team.md) · [Benchmark](docs/18-benchmark.md) · [Provenance](docs/19-provenance.md) · [Loops](docs/20-loops.md) · [Run any framework](docs/21-run-any-framework.md) · [The layers](docs/22-the-layers.md) · [Context](docs/23-context.md) · [Harness](docs/24-harness.md) · [The gate](docs/25-the-gate.md) · [Verification](docs/26-verification.md) · [Orchestration](docs/27-orchestration.md) · [Ablation](docs/28-ablation.md) · [Glossary](docs/29-glossary.md) · [Agents roster](docs/agents-roster.md) · [Router module](router/README.md) · [ADRs](docs/adr/)
+[Philosophy](docs/00-philosophy.md) · [Architecture](docs/01-architecture.md) · [Cost & models](docs/02-cost-and-models.md) · [Customize](docs/03-customize.md) · [Advanced config](docs/30-advanced-config.md) · [Distribution](docs/31-distribution.md) · [MCP](docs/04-mcp.md) · [Plugin & team rollout](docs/05-plugin.md) · [LSP](docs/06-lsp.md) · [Practices](docs/07-practices.md) · [Defaults](docs/08-defaults.md) · [SDLC](docs/09-sdlc.md) · [Roadmap](docs/10-roadmap.md) · [Every agent](docs/12-every-agent.md) · [Workflows](docs/13-workflows.md) · [Fleet](docs/14-fleet.md) · [Competitive audit](docs/15-competitive-audit.md) · [Hardening](docs/16-hardening-and-frontier.md) · [Red-team](docs/17-red-team.md) · [Benchmark](docs/18-benchmark.md) · [Provenance](docs/19-provenance.md) · [Loops](docs/20-loops.md) · [Run any framework](docs/21-run-any-framework.md) · [The layers](docs/22-the-layers.md) · [Context](docs/23-context.md) · [Harness](docs/24-harness.md) · [The gate](docs/25-the-gate.md) · [Verification](docs/26-verification.md) · [Orchestration](docs/27-orchestration.md) · [Ablation](docs/28-ablation.md) · [Glossary](docs/29-glossary.md) · [Flow gate](docs/36-flow-gate.md) · [Agents roster](docs/agents-roster.md) · [Router module](router/README.md) · [ADRs](docs/adr/)
 
 <div align="center"><br><sub>MIT · built to be shared · contributions welcome</sub></div>
