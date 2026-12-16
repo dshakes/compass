@@ -83,6 +83,9 @@ jobs:
       - name: Tool-output injection scan (WebFetch · Bash · MCP result shapes)
         run: bash scripts/test-scan-tool-output.sh
 
+      - name: Flow gate (taint + egress trace corpus, replayed through the real hook)
+        run: bash scripts/test-flow-gate.sh
+
       - name: Held-out external red-team score (offline)
         run: bash scripts/test-redteam-external.sh
 

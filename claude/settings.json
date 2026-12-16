@@ -122,6 +122,16 @@
         ]
       },
       {
+        "matcher": "Bash|WebFetch|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.claude/hooks/flow-gate.sh",
+            "timeout": 10
+          }
+        ]
+      },
+      {
         "matcher": "*",
         "hooks": [
           {
@@ -150,6 +160,16 @@
             "type": "command",
             "command": "$HOME/.claude/hooks/scan-tool-output.sh",
             "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "WebFetch|WebSearch|Bash|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.claude/hooks/flow-gate.sh",
+            "timeout": 10
           }
         ]
       }

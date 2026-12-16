@@ -54,6 +54,17 @@ _PRICING: dict[str, tuple[float, float]] = {
     "o3": (10.00, 40.00),
     "o3-mini": (1.10, 4.40),
     "o4-mini": (1.10, 4.40),
+    # Current as of 2026-12 (vendor pricing pages; standard tier, short-context rate).
+    "gpt-6.3-astra": (8.00, 40.00),
+    "gpt-6.2-astra": (8.00, 40.00),
+    "gpt-6.2-sol": (2.00, 10.00),
+    "gpt-6.1-terra": (1.00, 5.00),
+    "gpt-5.3-codex": (1.75, 14.00),
+    # Google
+    "gemini-4-carbon": (4.00, 20.00),
+    "gemini-4-neon": (3.00, 15.00),
+    "gemini-4-argon": (4.00, 20.00),  # routes to carbon or neon: price as the dearer one
+    "gemini-3.8-flash": (1.50, 7.50),  # the rate from 2027-01-01 (0.75/3.75 before): never under-count
 }
 # ponytail: conservative fallback — over-estimates so cap is never silently exceeded
 _UNKNOWN_PRICE: tuple[float, float] = (15.00, 75.00)
