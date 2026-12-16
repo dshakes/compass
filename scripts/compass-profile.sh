@@ -17,7 +17,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOME_C="${COMPASS_HOME:-$HOME/.compass}"
 # The hooks whose failure must not wave the action through under fail_closed. PreToolUse +
 # UserPromptSubmit only: on PostToolUse/SessionStart a block can't un-run anything.
-FAIL_CLOSED_RE='/(protect-paths|budget-gate|scan-prompt|flow-gate)\.sh$'
+FAIL_CLOSED_RE='/(protect-paths|budget-gate|scan-prompt|flow-gate|pin-check)\.sh$'
 
 usage() {
   cat <<EOF

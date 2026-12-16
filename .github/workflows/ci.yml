@@ -86,6 +86,9 @@ jobs:
       - name: Flow gate (taint + egress trace corpus, replayed through the real hook)
         run: bash scripts/test-flow-gate.sh
 
+      - name: Tool pinning (lockfile drift · warn/ask hooks · --live against a fake MCP server)
+        run: bash scripts/test-pin.sh
+
       - name: Held-out external red-team score (offline)
         run: bash scripts/test-redteam-external.sh
 

@@ -131,7 +131,7 @@ have() { command -v "$1" >/dev/null 2>&1; }
 #                 know is dropped and the stricter value wins. "A project cannot grant
 #                 itself a safety exception."
 COMPASS_PROFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../profiles" 2>/dev/null && pwd)"
-COMPASS_POLICY_DEFAULTS="redteam=1 redteam_prompt=1 redteam_tool_output=1 redteam_context=1 redteam_enforce=0 flow=1 flow_enforce=0 max_usd= max_usd_day= fail_closed=0"
+COMPASS_POLICY_DEFAULTS="redteam=1 redteam_prompt=1 redteam_tool_output=1 redteam_context=1 redteam_enforce=0 flow=1 flow_enforce=0 pin=1 pin_enforce=0 max_usd= max_usd_day= fail_closed=0"
 
 _compass_kv() { # file key → value of the first key= line (whitespace stripped)
   [ -f "$1" ] && grep -E "^$2=" "$1" 2>/dev/null | head -1 | cut -d= -f2- | tr -d '[:space:]'
@@ -153,7 +153,7 @@ _compass_tighter() {
     max_usd|max_usd_day) # a cap: lower wins; setting one where none exists is tighter
       if _compass_is_pos "$3" && { ! _compass_is_pos "$2" || awk -v r="$3" -v c="$2" 'BEGIN{exit !(r+0<c+0)}'; }; then
         printf '%s' "$3"; return 0; fi ;;
-    redteam|redteam_prompt|redteam_tool_output|redteam_context|redteam_enforce|flow|flow_enforce) # on wins
+    redteam|redteam_prompt|redteam_tool_output|redteam_context|redteam_enforce|flow|flow_enforce|pin|pin_enforce) # on wins
       [ "$3" = 1 ] && { printf 1; return 0; } ;;
   esac
   printf '%s' "$2"
