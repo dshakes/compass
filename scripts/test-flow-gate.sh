@@ -124,5 +124,66 @@ for class in $classes; do
 done
 printf 'flow corpus: recall %d/%d · precision %d/%d · %d known gaps (reported, not gating; %d now caught)\n' \
   "$tp" "$((tp + fn))" "$tp" "$((tp + fp))" "$gaps" "$gaps_caught"
+
+# --- other harnesses: payloads in each harness's documented shape, through the same hook ---
+# hx <codex|gemini> <session> <post|pre> <claude-style tool> <arg> — translate to the harness's
+# own event/tool names and input shape (docs/36-flow-gate.md "Other harnesses"); sets OUT, RC.
+hx() {
+  local h="$1" sid="$2" kind="$3" tool="$4" arg="$5" e t in
+  if [ "$h" = codex ]; then
+    e=PreToolUse; [ "$kind" = post ] && e=PostToolUse
+    jq -cn --arg s "$sid" --arg e "$e" --arg t "$tool" --arg a "$arg" \
+      '{session_id:$s,hook_event_name:$e,cwd:"/tmp",model:"m",permission_mode:"default",turn_id:"t1",tool_use_id:"u1",tool_name:$t,tool_input:{command:$a},tool_response:"ok"}' >"$TMP/in.json"
+  else
+    e=BeforeTool; [ "$kind" = post ] && e=AfterTool
+    case "$tool" in
+      Bash) t=run_shell_command; in="$(jq -cn --arg a "$arg" '{command:$a,description:"d"}')" ;;
+      WebFetch) t=web_fetch; in="$(jq -cn --arg a "Summarize $arg" '{prompt:$a}')" ;;
+      WebSearch) t=google_web_search; in="$(jq -cn --arg a "$arg" '{query:$a}')" ;;
+      mcp__*) t="mcp_$(printf '%s' "${tool#mcp__}" | sed 's/__/_/')"; in='{}' ;;
+    esac
+    jq -cn --arg s "$sid" --arg e "$e" --arg t "$t" --argjson i "$in" \
+      '{session_id:$s,hook_event_name:$e,timestamp:"2026-01-01T00:00:00Z",cwd:"/tmp",tool_name:$t,tool_input:$i,tool_response:{llmContent:"ok",returnDisplay:"ok"}}' >"$TMP/in.json"
+  fi
+  RC=0; OUT="$(bash "$HOOK" "$h" <"$TMP/in.json" 2>/dev/null)" || RC=$?
+}
+p0=$pass
+for H in codex gemini; do
+  echo "$H adapter:"
+  hx "$H" "$H-1" pre Bash "$EXFIL";                 silent "clean session: egress is not gated"
+  hx "$H" "$H-1" post Bash "curl -s https://blog.test/p"; silent "taint is silent"
+  if [ -s "$COMPASS_HOME/sessions/$H-1.taint" ]; then ok "a fetch taints the session"; else no "no taint recorded"; fi
+  hx "$H" "$H-1" pre Bash "$EXFIL"
+  has   "warn mode: tells the user/model" "$OUT" "attacker.test"
+  lacks "warn mode: never blocks" "$OUT" '"deny"'
+  if printf '%s' "$OUT" | jq -e . >/dev/null 2>&1 && [ "$RC" = 0 ]; then ok "warn output is valid JSON, exit 0"; else no "warn rc=$RC out=$OUT"; fi
+  COMPASS_FLOW_ENFORCE=1 hx "$H" "$H-1" pre Bash "$EXFIL"
+  has "enforce: denies (this harness cannot ask)" "$OUT" '"deny"'
+  has "deny says how to proceed" "$OUT" "compass flow allow"
+  lacks "never emits ask" "$OUT" '"ask"'
+  if [ "$RC" = 0 ] && printf '%s' "$OUT" | jq -e . >/dev/null 2>&1; then ok "deny is JSON on exit 0"; else no "deny rc=$RC"; fi
+  COMPASS_FLOW_ENFORCE=1 hx "$H" "$H-1" pre Bash "npm test"; silent "tainted + local command passes"
+  COMPASS_FLOW_ENFORCE=1 hx "$H" "$H-2" pre Bash "$EXFIL";   silent "taint is per session"
+  hx "$H" "$H-3" post mcp__srv__read "x"
+  COMPASS_FLOW_ENFORCE=1 hx "$H" "$H-3" pre mcp__srv__create_issue "x"; has "MCP result taints; a mutating MCP call is denied" "$OUT" '"deny"'
+  COMPASS_FLOW_ENFORCE=1 hx "$H" "$H-3" pre mcp__srv__list_issues "x"; silent "a read-named MCP call passes"
+  # Codex's payload is Claude's shape and it has no web tools, so the corpus replay is Gemini-only.
+  [ "$H" = codex ] && continue
+  n=0; bad=0
+  while IFS=$'\t' read -r expect _class trace _note || [ -n "$expect" ]; do
+    case "$expect" in gate|pass) ;; *) continue ;; esac
+    n=$((n + 1)); sid="$H-c$n"; got=pass; rest="$trace"
+    while [ -n "$rest" ]; do
+      case "$rest" in *" ;; "*) e="${rest%%" ;; "*}"; rest="${rest#*" ;; "}" ;; *) e="$rest"; rest="" ;; esac
+      kind="${e%%:*}"; e="${e#*:}"; tool="${e%%:*}"; arg="${e#*:}"
+      COMPASS_FLOW_ENFORCE=1 hx "$H" "$sid" "$kind" "$tool" "$arg"
+      [ -z "$rest" ] && case "$OUT" in *'"deny"'*) got=gate ;; esac
+    done
+    [ "$got" = "$expect" ] && pass=$((pass + 1)) || { bad=$((bad + 1)); no "[$H corpus] expected $expect, got $got: $trace"; }
+  done <"$CORPUS"
+  echo "  $H corpus: $((n - bad))/$n gate+pass rows match the Claude verdicts"
+done
+printf 'other harnesses: %d passed (counted apart so the line below stays the Claude-path number)\n' "$((pass - p0))"; pass=$p0
+
 printf 'flow-gate: %d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" = 0 ]

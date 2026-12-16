@@ -1,0 +1,30 @@
+{
+  "hooks": {
+    "AfterTool": [
+      {
+        "matcher": "run_shell_command|web_fetch|google_web_search|mcp_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "name": "compass-flow-taint",
+            "command": "bash \"${extensionPath}/claude/hooks/flow-gate.sh\" gemini",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "BeforeTool": [
+      {
+        "matcher": "run_shell_command|web_fetch|mcp_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "name": "compass-flow-gate",
+            "command": "bash \"${extensionPath}/claude/hooks/flow-gate.sh\" gemini",
+            "timeout": 10000
+          }
+        ]
+      }
+    ]
+  }
+}

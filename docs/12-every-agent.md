@@ -16,6 +16,9 @@ most coding agents — not just Claude Code. Edit it once; every agent reads it.
 | **Windsurf** | auto-discovers `AGENTS.md` → Cascade Rules | per-repo `AGENTS.md` — no action |
 | **GitHub Copilot / Amp / Devin** | `AGENTS.md` natively | per-repo `AGENTS.md` — no action |
 
+Beyond the manual, the [flow gate](36-flow-gate.md#other-harnesses) also runs as a hook under Codex
+and Gemini CLI (deny instead of ask); everything else compass enforces by hook is Claude Code only.
+
 The global manual covers operating *principles* (understand first, stay in scope, verify before
 "done," cost discipline) that apply to any agent. A few Claude-Code-specific references
 (`/commands`, hooks) are harmless context for other tools — the principles are the point.

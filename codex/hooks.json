@@ -1,0 +1,31 @@
+{
+  "description": "compass flow gate: taint on outside content, deny outbound actions after it (enforce) or warn. install.sh renders __COMPASS_REPO__ to this checkout.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "^Bash$|^mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"__COMPASS_REPO__/claude/hooks/flow-gate.sh\" codex",
+            "timeout": 10,
+            "statusMessage": "compass flow gate"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$|^mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"__COMPASS_REPO__/claude/hooks/flow-gate.sh\" codex",
+            "timeout": 10,
+            "statusMessage": "compass flow gate"
+          }
+        ]
+      }
+    ]
+  }
+}
