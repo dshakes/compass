@@ -530,3 +530,94 @@ and one real, capped run:
 
 **Still a human step** — the marketplace listing (manifest now validates with zero warnings;
 checklist and copy in [31](31-distribution.md)).
+
+---
+
+## 2026-12 refresh — detection has a ceiling; the gate moved to the action
+
+Checked 2026-12-15 via the GitHub API (star counts), the harness vendors' changelogs and docs,
+and the arXiv abstracts cited below. Categories, not names, as before. For the small guardrail
+projects only descriptions and release notes were read, not READMEs — so "not found" below is
+weaker than "absent".
+
+### 1. Scale, unchanged in kind
+
+The two largest neighbouring projects — both **skills-and-methodology** frameworks — are at
+roughly **338k and 323k stars**; compass is at 24. One shipped a release three days before the
+check; the other's last tagged release is from 2026-10-01. The read from October stands: safety + provenance is a niche inside
+a much larger "make the agent work better" market.
+
+### 2. What became table stakes
+
+- **Scanners for skills, MCP config and agent instruction files**, usually with SARIF output
+  (one is a vendor's skill scanner at ~30k stars, releasing every one to two weeks).
+- **Pre-exec destructive-command guards** (many projects, a few thousand stars at most).
+- **Spend limits at the gateway tier** (per-key and per-group budgets in LLM gateways and in the
+  primary harness's own enterprise gateway).
+- **Harness-native OpenTelemetry safety events**: the primary harness now emits one for every
+  tool call stopped or prompted by a permission rule, auto mode, a hook or the sandbox.
+
+Having a scanner, a destructive-command guard or a budget is no longer a differentiator.
+
+### 3. What the harness absorbed in the last eight weeks
+
+- **Auto mode's server-side review is replacing the client-side safety check.** The harness
+  warns that the built-in check is ending and that hooks which edit tool input will behave
+  differently. Hook designs that lean on the old check need re-testing.
+- **The review action's defaults tightened on untrusted PRs**: sessions start in auto mode,
+  code-running commands are denied on PRs from authors without write access, fork PRs are
+  skipped, and the base branch's instruction files are used. These are breaking changes for any
+  workflow pinned to the major tag.
+- **Spend warnings arrived in a second harness** (warnings at 70% and 85% of a monthly figure —
+  a warning, not a halt).
+
+### 4. What still has no verified native or open-source equivalent
+
+Looked for, not found — with the caveat above:
+
+- a **hook policy scored against labeled corpora in CI**, with published per-class precision and
+  recall and a held-out split;
+- a **local hard dollar halt** (two tiny projects exist; the vendors cover limits at the
+  enterprise gateway, and the second harness only warns);
+- a **measured, evidence-based cost-tier router** (the routers found route by rules);
+- **install-time provenance verification** of an agent config bundle (scanners check content,
+  not signed provenance);
+- and now a **hook-level flow policy**: taint on untrusted input, a gate on actions that can
+  carry data out ([36](36-flow-gate.md)). The literature describes the idea; no hook-level
+  implementation was found.
+
+### 5. Why the gate moved: the literature basis
+
+- **Detectors have a ceiling.** Adaptive attacks bypass most published defenses at over 90%
+  (arXiv 2510.09023), including defenses that reported near-zero attack success. This is the
+  reason to report the 21% held-out recall honestly ([17](17-red-team.md)) and to add a control
+  that does not depend on recognizing the text.
+- **Information-flow control is the structural alternative.** One design confines a privileged
+  planner to the trusted query and tracks data flow through an interpreter (arXiv 2503.18813);
+  another labels every datum for integrity and confidentiality and checks consequential tool
+  calls and egress deterministically (arXiv 2505.23643). Neither is a hook. The flow gate is
+  the coarse approximation a hook can do: one taint bit per session and an egress check, with no
+  declassification. It inherits the coarseness; see [36](36-flow-gate.md) for the known gaps.
+- **A tool can change after you trust it.** A malicious update to a previously benign tool
+  reached a 97.6% attack success rate across seven agent frameworks, including three harnesses
+  compass integrates with (arXiv 2611.01976). That motivates the next step, **tool-definition
+  pinning**. It is **not built**; the flow gate does not cover it.
+
+### Gap list this cycle → what was done
+
+| # | Gap | Severity | Status |
+|---|---|---|---|
+| 1 | No control that survives an attack the text scanners miss; held-out recall is 21% | security | flow gate shipped: `claude/hooks/flow-gate.sh`, `compass flow`, [36](36-flow-gate.md), [ADR-0009](adr/0009-flow-gate.md). 121 labeled traces replayed in CI; **self-authored corpus**, 8 known gaps documented |
+| 2 | Pricing table lacked the current top-tier row; `compass gate` did not price current OpenAI/Gemini model ids | cost correctness | Fable/Mythos 5.2 row added; `compass gate` prices current OpenAI and Gemini ids |
+
+### Not done / next
+
+- **Tool-definition pinning against rug pulls** — hash MCP tool descriptions and skill files at
+  session start, flag changes. Design only.
+- **Flow rules in other harnesses' hooks.** Their hooks can deny but not ask, so the strict
+  behaviour differs; Claude Code only for now.
+- **Mutation-testing gate for agent-written tests.** Weak tests let wrong patches pass; no
+  primary source for the effect on agent-written tests was verified.
+- **Re-validate the PR workflows against the review action's new auto-mode default** before
+  bumping its pin.
+- **Marketplace listing** — still a human step ([31](31-distribution.md)).

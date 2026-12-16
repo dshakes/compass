@@ -66,10 +66,10 @@
     <g class="m" font-size="11.5">
       <rect x="176" y="360" width="150" height="38" rx="9" fill="rgba(255,255,255,.03)" stroke="rgba(255,255,255,.12)"/>
       <text x="251" y="377" text-anchor="middle" class="hh" fill="#e9ecf3">PreToolUse</text>
-      <text x="251" y="391" text-anchor="middle" class="dim" font-size="9.5">blocks danger</text>
+      <text x="251" y="391" text-anchor="middle" class="dim" font-size="9.5">blocks · gates egress</text>
       <rect x="338" y="360" width="150" height="38" rx="9" fill="rgba(255,255,255,.03)" stroke="rgba(255,255,255,.12)"/>
       <text x="413" y="377" text-anchor="middle" class="hh" fill="#e9ecf3">PostToolUse</text>
-      <text x="413" y="391" text-anchor="middle" class="dim" font-size="9.5">output = untrusted</text>
+      <text x="413" y="391" text-anchor="middle" class="dim" font-size="9.5">scan · taint session</text>
       <rect x="500" y="360" width="224" height="38" rx="9" fill="rgba(255,255,255,.03)" stroke="rgba(255,255,255,.12)"/>
       <text x="612" y="377" text-anchor="middle" class="hh" fill="#e9ecf3">UserPrompt · SessionStart</text>
       <text x="612" y="391" text-anchor="middle" class="dim" font-size="9.5">scan poisoned context</text>

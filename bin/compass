@@ -80,6 +80,10 @@ usage: compass <command> [args]
   profile [strict|standard|solo] [--get K|--env]
                            Guardrail presets (data files) + the one effective policy. A repo's
                            .compass/policy.conf may only TIGHTEN it. No arg = show.
+  flow    [--eval|allow HOST...|check CMD]
+                           The flow gate: once a session has read untrusted content (web,
+                           MCP, a fetch), outbound actions warn — or ask, under strict.
+                           No arg = policy, egress allowlist, recent gated actions.
   redteam [--eval|--scan] [--json]
                            Measure prompt-injection resistance: score the detectors
                            against the corpus (CI-gated) + scan this repo's untrusted
@@ -147,6 +151,7 @@ case "$cmd" in
   sbom)     run sbom "$@" ;;
   scan)     run scan "$@" ;;
   profile)  run profile "$@" ;;
+  flow)     run flow "$@" ;;
   redteam)  run redteam "$@" ;;
   verify)   exec "$SCRIPTS/verify-release.sh" "$@" ;;
   trace)    run trace "$@" ;;

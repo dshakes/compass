@@ -15,7 +15,7 @@ a labeled corpus that gates in CI, the same way `compass bench` gates the guardr
 > instructions** — and the human merge/deploy gate never moves.
 
 <p align="center">
-  <img src="../assets/red-team.svg" alt="compass red-team layer: untrusted input (prompt/paste, web/MCP/tool output, CLAUDE.md/AGENTS.md, .claude/settings.json) flows into the compass red-team layer — decode & normalize (base64, hex/percent/HTML-entity, zero-width, ASCII-smuggling Unicode Tags, homoglyph, leetspeak) then detectors (prompt-injection, authority-spoof, MCP tool-poisoning, context-poisoning, safety-override, data/DNS exfiltration, malware, insecure-code, system-prompt-leak), eval-gated at 100% precision/recall — producing warn+audit (default), block (enforce), or optional webhook/Bedrock/Azure escalation, all ending at the permanent human merge/deploy gate." width="900">
+  <img src="../assets/red-team.svg" alt="compass red-team layer: untrusted input (prompt/paste, web/MCP/tool output, CLAUDE.md/AGENTS.md, .claude/settings.json) flows into the compass red-team layer — decode & normalize (base64, hex/percent/HTML-entity, zero-width, ASCII-smuggling Unicode Tags, homoglyph, leetspeak) then detectors (prompt-injection, authority-spoof, MCP tool-poisoning, context-poisoning, safety-override, data/DNS exfiltration, malware, insecure-code, system-prompt-leak), eval-gated at 100% precision/recall — producing warn+audit (default), block (enforce), or optional webhook/Bedrock/Azure escalation, all ending at the permanent human merge/deploy gate; a separate flow gate checks outbound actions after untrusted input, for attacks the text detectors miss." width="900">
 </p>
 
 ---
@@ -86,8 +86,17 @@ side effects, no network — so the *same* code runs on the live hooks AND in th
 | `scan-untrusted-context.sh` | SessionStart | scans the project's `CLAUDE.md`/`AGENTS.md` (incl. nested) + `.claude/settings.json`; warns if poisoned |
 | `scan-prompt.sh` | UserPromptSubmit | scans the submitted/pasted prompt; warns (or blocks, see flags) |
 | `scan-tool-output.sh` | PostToolUse (`WebFetch\|WebSearch\|Bash\|mcp__.*`) | scans returned content, including MCP tool results, for indirect injection; warns it's data. Behaviour-tested by `scripts/test-scan-tool-output.sh`, CI-gated |
+| `flow-gate.sh` | PostToolUse (taint) · PreToolUse (gate) | does not read the content: marks the session tainted after outside content, then warns (asks under `strict`) before an action that can carry data out. See [36](36-flow-gate.md) |
 
 The config and plugin scanners also emit SARIF 2.1.0 (`compass scan --config --sarif`, `compass audit-plugin --sarif`) for GitHub code scanning; see [33-sarif](33-sarif.md). What a security review asks of this layer is answered in [32-procurement](32-procurement.md).
+
+**Text detection vs flow gating.** The scanners above read text, and text detection has a
+ceiling: the public held-out score below is 21% recall, and adaptive attackers beat detectors
+in the literature (arXiv 2510.09023). The [flow gate](36-flow-gate.md) is the complement that
+does not depend on recognizing the attack. It never reads the payload; it tracks that the
+session has read outside content, then gates actions that can carry data out. It is not a
+sandbox, and its 121-trace corpus is self-authored — see [36](36-flow-gate.md) for numbers and
+known gaps.
 
 Hooks **warn by default** (inject a note telling the model to treat flagged content as
 data) and **log** to the audit trail (`compass audit-log`). They never silently censor.
@@ -455,8 +464,8 @@ Honest: several items are partial or roadmap only — marked accordingly.
 
 | ASI ID | Risk | compass coverage | Status |
 |---|---|---|---|
-| ASI01 | Goal Hijack | `injection_findings` (instruction-override, persona-jailbreak, disable-safety) + `scan-untrusted-context.sh` | **Strong** |
-| ASI02 | Tool Misuse | `protect-paths` (guardrail) blocks catastrophic commands; `settings_override_reason` blocks blanket tool allowlists | **Partial** — scoped to the footgun set, not arbitrary misuse |
+| ASI01 | Goal Hijack | `injection_findings` (instruction-override, persona-jailbreak, disable-safety) + `scan-untrusted-context.sh`; `flow-gate.sh` gates outbound actions after untrusted input without reading the text ([36](36-flow-gate.md)) | **Strong** |
+| ASI02 | Tool Misuse | `protect-paths` (guardrail) blocks catastrophic commands; `settings_override_reason` blocks blanket tool allowlists; `flow-gate.sh` warns/asks before outbound actions after untrusted input | **Partial** — scoped to the footgun set, not arbitrary misuse |
 | ASI03 | Agent Identity & Privilege Abuse | no agent-identity attestation today | **Roadmap** — SPIFFE-style identity for SDLC roles planned |
 | ASI04 | Agentic Supply Chain Compromise | MCP servers version-pinned; `check-mcp.sh` enforces pins + manifest integrity; SLSA build-provenance on every release; `compass verify` for download validation | **Strong** |
 | ASI05 | Unexpected Code Execution | `protect-paths` blocks `curl\|sh` + fork-bomb + raw disk writes; `compass sandbox` confines untrusted code (bwrap/firejail/sandbox-exec, no network) | **Partial** — covers known footguns; novel code paths pass |
@@ -475,7 +484,7 @@ Honest: several items are partial or roadmap only — marked accordingly.
 | ID | Risk | compass coverage |
 |---|---|---|
 | LLM01 | Prompt injection | **Strong** — detectors + decode/normalize + hooks (direct/indirect/paste) |
-| LLM02 | Sensitive-info disclosure | **Partial** — secret scan/write-hook + exfil patterns; not DLP |
+| LLM02 | Sensitive-info disclosure | **Partial** — secret scan/write-hook + exfil patterns; `flow-gate.sh` gates outbound actions after untrusted input; not DLP |
 | LLM03 | Supply chain | **Strong** — SLSA provenance, version-pinned MCP, actions/MCP audits |
 | LLM04 | Data/model poisoning | **Weak** — context-file poisoning only; no training-data scope |
 | LLM05 | Improper output handling | **Partial** — indirect-injection output scan (PostToolUse, incl. MCP results) |

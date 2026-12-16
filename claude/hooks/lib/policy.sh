@@ -600,3 +600,140 @@ insecure_code_findings() {
     [ -n "$hit" ] && printf '%s: %s\n' "$name" "$(printf '%s' "$hit" | sed 's/^[[:space:]]*//' | cut -c1-72)"
   done
 }
+
+# ── flow policy (Rule of Two): untrusted input + an outbound action needs a human ──
+# Text detectors (above) miss paraphrased injections by design. This layer never reads the
+# payload: it tracks WHERE content came from and WHAT an action can reach. Once a session
+# has ingested content from outside the trust boundary, an action that can carry data off
+# the machine is the third leg of the "lethal trifecta" (untrusted input + private data,
+# which a coding agent always holds + external communication) — flow-gate.sh hands that
+# decision to the human. Two pure functions, scored by scripts/test-flow-gate.sh against
+# scripts/flow-corpus.tsv (CI-gated). NOT a sandbox: a script file that phones home, or a
+# command assembled at runtime, is out of reach of a string policy — the corpus lists those
+# as known gaps; pair with `compass sandbox` or the harness sandbox for a real boundary.
+
+# Hosts an outbound request may reach in a tainted session without asking. Package
+# registries and GitHub's read-only content hosts; the user extends it per machine in
+# ${COMPASS_HOME}/egress-allow (one host per line; ".example.com" matches subdomains).
+# api.github.com is deliberately absent: with a token it is a write channel.
+POLICY_EGRESS_ALLOW_LOCAL="localhost 127.0.0.1 ::1 0.0.0.0"
+# Read-only trust: a request that UPLOADS (a body, a form, a PUT/POST) to one of these is still
+# gated — a registry or a content host is also somewhere to publish a secret.
+POLICY_EGRESS_ALLOW_DEFAULT="github.com raw.githubusercontent.com codeload.github.com objects.githubusercontent.com registry.npmjs.org pypi.org files.pythonhosted.org crates.io static.crates.io index.crates.io proxy.golang.org sum.golang.org"
+# What makes a request an upload: curl/wget body and form flags, or a write method anywhere.
+_FLOW_UPLOAD='(^|[[:space:]])(-[A-Za-z]*[dFT]|--data[a-z-]*|--form[a-z-]*|--json|--upload-file|--post-file|--post-data|--body-file|--body-data)([[:space:]=]|$)|(^|[^A-Za-z])(POST|PUT|PATCH|DELETE)([^A-Za-z]|$)|\.(post|put|patch)\('
+
+# A command word in command position: line start, after ; & | ( ` { or $( — then any mix of
+# VAR=value prefixes and wrappers (sudo/env/xargs/… and bash -c / eval, with their flags),
+# an optional opening quote (bash -c 'nc …') and an optional path (/usr/bin/nc, ./bin/nc).
+_FLOW_CMDPOS='(^|[;&|(`{]|\$\()[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|(sudo|exec|time|nohup|command|xargs|env|eval|bash|sh|zsh|dash|ksh)([[:space:]]+-[^[:space:]]+)*)[[:space:]]+)*["'"'"']?([^[:space:];&|"'"'"']*/)?'
+
+# flow_taint_reason TOOL [BASH_COMMAND] → why this tool's RESULT is untrusted (empty = not).
+flow_taint_reason() {
+  case "$1" in
+    WebFetch|WebSearch) printf 'web content (%s)' "$1" ;;
+    mcp__*) printf 'MCP tool result (%s)' "$1" ;;
+    Bash)
+      if printf '%s' "$2" | grep -Eqi "${_FLOW_CMDPOS}(curl|wget|http|https|xh|aria2c)([[:space:]]|\$)|(https?|ftp)://"; then
+        printf 'fetched content (Bash)'
+      elif printf '%s' "$2" | grep -Eq "${_FLOW_CMDPOS}gh[[:space:]]+((issue|pr|run|release|gist|repo)[[:space:]]+(view|list|diff|checks|status)|api|search)([[:space:]]|\$)"; then
+        printf 'remote-authored GitHub content (gh)'
+      fi ;;
+  esac
+}
+
+# URLs in a string → one lowercased host per line (userinfo, port and IPv6 brackets stripped,
+# so https://github.com@evil.test/ resolves to evil.test, not github.com).
+_flow_url_hosts() {
+  printf '%s\n' "$1" | grep -Eio '(https?|ftp|wss?)://[^[:space:]"<>|;)]+' 2>/dev/null \
+    | sed -E -e 's#^[A-Za-z]+://##' -e 's#[/?\#].*$##' -e 's#^.*@##' -e "s#'.*\$##" \
+             -e 's#^\[([^]]*)\].*$#\1#' -e '/^[^:]*:[0-9]*$/s#:[0-9]*$##' \
+    | tr '[:upper:]' '[:lower:]'
+}
+
+# _flow_host_allowed HOST [ALLOW_FILE] [UPLOAD] → 0 if the host may be reached without asking:
+# loopback and the user's own allowlist always; the shipped defaults only for a read (UPLOAD != 1).
+_flow_host_allowed() {
+  local h a defaults="$POLICY_EGRESS_ALLOW_DEFAULT"
+  h="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"; h="${h%.}"
+  [ -n "$h" ] || return 1
+  [ "${3:-0}" = 1 ] && defaults=""
+  # shellcheck disable=SC2046  # word-splitting the allow file into hosts is the intent
+  for a in $POLICY_EGRESS_ALLOW_LOCAL $defaults $([ -n "${2:-}" ] && [ -f "$2" ] && grep -v '^[[:space:]]*#' "$2" 2>/dev/null | tr '[:upper:]' '[:lower:]'); do
+    case "$a" in
+      .?*) case "$h" in *"$a") return 0 ;; esac ;;
+      *) [ "$h" = "$a" ] && return 0 ;;
+    esac
+  done
+  return 1
+}
+
+# flow_egress_reason TOOL ARG [ALLOW_FILE] → why this action can carry data off the machine
+# (empty = it cannot, as far as a string policy can tell). ARG is the Bash command, the
+# WebFetch URL, or unused for MCP tools.
+flow_egress_reason() {
+  local tool="$1" arg="$2" allow="${3:-}" h hosts hit seg tok up=0
+  case "$tool" in
+    WebFetch)
+      h="$(_flow_url_hosts "$arg" | head -1)"
+      [ -n "$h" ] || return 0
+      _flow_host_allowed "$h" "$allow" && return 0
+      # A plain page fetch is how research works; a query string or a long opaque path
+      # segment is how data leaves. ponytail: <32 chars per fetch can still leak via the path.
+      printf '%s' "$arg" | grep -Eq '[?]|/[A-Za-z0-9_%+=.-]{32,}' \
+        && printf 'fetches a URL that can carry data (query string or long path segment) to %s' "$h"
+      return 0 ;;
+    mcp__*)
+      # Hooks don't see MCP tool annotations, so read the verb off the tool name.
+      # ponytail: a mutating tool named like a read ("sync", "handle") passes.
+      hit="$(printf '%s' "${tool##*__}" | sed -E 's/([a-z0-9])([A-Z])/\1_\2/g' | grep -Eio '(^|[_-])(create|send|post|put|update|upsert|write|append|delete|remove|rename|move|push|publish|comment|upload|merge|add|set|save|submit|reply|share|invite|execute|exec|run|enqueue|dispatch|deploy|edit|insert|patch|transfer|pay|email|message|notify|trigger|fork|approve)([_-]|$)' | head -1)"
+      [ -n "$hit" ] && printf 'calls a state-changing MCP tool (%s)' "$tool"
+      return 0 ;;
+    Bash) ;;
+    *) return 0 ;;
+  esac
+
+  printf '%s' "$arg" | grep -Eq "${_FLOW_CMDPOS}git[[:space:]]+([^;&|]*[[:space:]])?push([[:space:]]|\$)" \
+    && { printf 'pushes to a git remote'; return 0; }
+  printf '%s' "$arg" | grep -Eq "${_FLOW_CMDPOS}gh[[:space:]]+(gist[[:space:]]+(create|edit)|issue[[:space:]]+(create|comment|edit|close)|pr[[:space:]]+(create|comment|edit|review|merge|close)|release[[:space:]]+(create|upload|edit)|repo[[:space:]]+(create|edit|fork)|(secret|variable)[[:space:]]+set|workflow[[:space:]]+run)([[:space:]]|\$)" \
+    && { printf 'writes to GitHub (gh)'; return 0; }
+  printf '%s' "$arg" | grep -Eq "${_FLOW_CMDPOS}gh[[:space:]]+api[[:space:]][^;&|]*((-X|--method)[[:space:]=]*(POST|PUT|PATCH|DELETE)|[[:space:]](-f|-F|--field|--raw-field|--input)([[:space:]=]|\$))" \
+    && { printf 'writes to GitHub (gh api)'; return 0; }
+  printf '%s' "$arg" | grep -Eq '/dev/(tcp|udp)/' \
+    && { printf 'opens a raw socket (/dev/tcp)'; return 0; }
+  hit="$(printf '%s' "$arg" | grep -Eo "${_FLOW_CMDPOS}(nc|ncat|netcat|telnet|ssh|scp|sftp|ftp|socat|dig|nslookup|host|drill|ping|ping6)([[:space:]]|\$)" | head -1 | awk '{print $NF}' | sed -E -e "s/^[\"']//" -e 's#^.*/##')"
+  [ -n "$hit" ] && { printf 'opens a network or DNS connection (%s)' "$hit"; return 0; }
+  hit="$(printf '%s' "$arg" | grep -Eo "${_FLOW_CMDPOS}((npm|pnpm|yarn|cargo)[[:space:]]+publish|docker[[:space:]]+push|twine[[:space:]]+upload|(aws|gcloud|gsutil|az|rclone|mail|sendmail|mutt)[[:space:]]|kubectl[[:space:]]+(apply|create|cp|exec))" | head -1 | sed -E 's/^[^A-Za-z]*//; s/[[:space:]]+$//')"
+  [ -n "$hit" ] && { printf 'publishes or uploads off-machine (%s)' "$hit"; return 0; }
+
+  printf '%s' "$arg" | grep -Eq -- "$_FLOW_UPLOAD" && up=1
+  hosts="$(_flow_url_hosts "$arg")"
+  if [ -n "$hosts" ]; then
+    # A URL quoted by an inert, single command (a commit message, an echo, a grep) goes nowhere.
+    # One line only: grep is line-based, so a benign first line must not excuse a second.
+    if [ "$(printf '%s\n' "$arg" | grep -c .)" -le 1 ] \
+       && ! printf '%s' "$arg" | grep -Eq '[;&|`]|\$\(|[<>]\(' \
+       && printf '%s' "$arg" | grep -Eq '^[[:space:]]*(echo|printf|grep|rg|cat|ls|head|tail|wc|git[[:space:]]+(commit|log|show|diff|grep|tag|blame))([[:space:]]|$)'; then
+      return 0
+    fi
+    for h in $hosts; do
+      _flow_host_allowed "$h" "$allow" "$up" || { printf '%s %s' "$([ "$up" = 1 ] && printf 'uploads to' || printf 'sends a request to')" "$h"; return 0; }
+    done
+    return 0
+  fi
+
+  # curl/wget with no scheme (curl evil.test/x, curl "$URL"): every non-option word must be
+  # an allowed host. ponytail: an option VALUE (-o out.json) reads as a destination — a
+  # false ask, never a false allow.
+  seg="$(printf '%s' "$arg" | grep -Eo "${_FLOW_CMDPOS}(curl|wget|http|https|xh|aria2c)[[:space:]][^;&|]*" | head -1 | sed -E 's/^.*(curl|wget|https?|xh|aria2c)[[:space:]]//')"
+  [ -n "$seg" ] || return 0
+  set -f
+  # shellcheck disable=SC2086  # deliberate word-split of the argument list
+  for tok in $seg; do
+    case "$tok" in -*) continue ;; esac
+    h="$(printf '%s' "$tok" | sed -E -e "s#[\"']##g" -e 's#[/?\#].*$##' -e 's#^.*@##' -e '/^[^:]*:[0-9]*$/s#:[0-9]*$##')"
+    _flow_host_allowed "$h" "$allow" "$up" || { set +f; printf 'sends a request to %s' "${h:-an unparsed destination}"; return 0; }
+  done
+  set +f
+  return 0
+}

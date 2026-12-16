@@ -19,6 +19,8 @@ The hooks contain no profile-specific code, so adding a profile means adding a f
 | knob | standard | solo | strict |
 |---|---|---|---|
 | `redteam_enforce` (prompt-injection hit blocks instead of warns) | 0 | 0 | **1** |
+| `flow` (track taint after untrusted input; warn before an outbound action — [36](36-flow-gate.md)) | 1 | 1 | 1 |
+| `flow_enforce` (that warning becomes a permission prompt; denied when headless) | 0 | 0 | **1** |
 | `max_usd` (session spend ceiling) | unset | unset | **10** |
 | `max_usd_day` (daily circuit breaker) | unset | **25** | **50** |
 | `fail_closed` (a crashed/missing/timed-out security hook blocks) | 0 | 0 | **1** |

@@ -40,6 +40,7 @@ human merge/deploy gate is untouched). Per-item status:
 | + | **Agent Trace provenance** (signed per-change records) | ✅ shipped | `compass trace` → `scripts/compass-trace.sh` |
 | + | **OpenSSF Scorecard** (supply-chain posture) | ✅ shipped | `.github/workflows/scorecard.yml` |
 | + | **Headless budget cap** (transcript-JSONL cost fallback) | ✅ shipped | `claude/hooks/budget-gate.sh` |
+| + | **Flow gate** (taint on untrusted input; warn/ask before an action that can carry data out) | ✅ shipped (Claude Code only) | `claude/hooks/flow-gate.sh` · `compass flow` · [36](36-flow-gate.md) |
 
 The detail below is the design rationale + how to enable each. Each was validated like the
 rest of the pipeline (lint, shellcheck, selftest, CI). Cross-repo memory stays ADR-gated.
@@ -284,6 +285,13 @@ analogous to SLSA provenance for source, but for the agent turn that wrote it.
 Combined with SLSA build provenance (already on every compass release), this
 closes the chain from "AI wrote this" to "here is the verifiable record."
 **Status:** shipped — `compass trace` is wired into the CLI and CI-gated (41/41 tests). ✅
+
+### 17. Tool-definition pinning 🔵  *(rug-pull defense)*
+A tool that was benign when you approved it can change later; a published result reports a
+97.6% attack success rate for that update path (arXiv 2611.01976). **Design only:** hash MCP
+tool descriptions and skill files at session start, keep a lockfile, and flag a mismatch before
+the tool runs. Not built, and the [flow gate](36-flow-gate.md) does not cover it.
+**Status:** design only. 🔵
 
 ---
 

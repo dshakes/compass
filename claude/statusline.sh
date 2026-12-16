@@ -76,6 +76,11 @@ if [ -n "$sid" ] && [ -n "$usd" ]; then
   { mkdir -p "$sdir" 2>/dev/null && printf '%s' "$usd" >"$sdir/${sid}.cost"; } 2>/dev/null || true
 fi
 
+# Flow-gate badge: this session has read untrusted content (web / MCP / a fetch), so
+# outbound actions now warn or ask (flow-gate.sh). Shown so a prompt is never a surprise.
+taint_seg=""
+[ -n "$sid" ] && [ -s "${COMPASS_HOME:-$HOME/.compass}/sessions/${sid}.taint" ] && taint_seg="${C_DIRTY}⚑ untrusted${C_RST}"
+
 # Context-used segment, if the runtime provides token counts. Field moved to
 # .context_window.total_input_tokens (was .cost.* before Claude Code v2.1.132).
 ctx_seg=""
@@ -139,5 +144,6 @@ out="${C_MODEL}${model:-Claude}${C_RST}${SEP}${C_DIR}${dir_short}${C_RST}"
 [ -n "$compass_seg" ] && out="${out}${SEP}${compass_seg}"
 [ -n "$distil_seg" ] && out="${out}${SEP}${distil_seg}"
 [ -n "$mode_seg" ] && out="${out} ${mode_seg}"
+[ -n "$taint_seg" ] && out="${out} ${taint_seg}"
 
 printf '%s' "$out"

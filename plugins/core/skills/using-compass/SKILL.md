@@ -29,6 +29,7 @@ compass capability does it better — and safer.
 | Cap an unattended loop's spend | `COMPASS_MAX_USD_DAY` · `compass spend --today --max-usd N` | per-day circuit breaker |
 | Upload scanner findings to code scanning | `compass scan --config --sarif` · `compass audit-plugin --sarif` | SARIF 2.1.0, docs/33 |
 | Answer a security review / procurement questionnaire | docs/32-procurement.md | five questions, each with a local artifact |
+| See or tune what's gated after untrusted input | `compass flow` · `compass flow allow HOST` · `compass flow --eval` | taint + egress gate, docs/36; not a sandbox |
 | Quote the red-team number | `compass redteam --external --split=test` | held-out recall 21% (n=60, CI 13-34%), precision 100% |
 
 The guardrail (catastrophic commands, secret writes) and the **red-team layer**
