@@ -66,20 +66,3 @@ approval_policy = "on-failure"
 model = "deepseek/deepseek-chat"
 model_provider = "openrouter"
 approval_policy = "on-request"
-
-
-# >>> compass profiles >>>
-# Cost/quality tiers — parity with the Claude subagent model tiers.
-# Use with: codex --profile {deep|standard|cheap}. Inert otherwise.
-[profiles.deep]
-model_reasoning_effort = "xhigh"
-approval_policy = "on-request"
-
-[profiles.standard]
-model_reasoning_effort = "high"
-approval_policy = "on-request"
-
-[profiles.cheap]
-model_reasoning_effort = "low"
-approval_policy = "on-failure"
-# <<< compass profiles <<<
