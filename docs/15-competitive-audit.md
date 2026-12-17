@@ -620,6 +620,6 @@ Looked for, not found — with the caveat above:
 - **Mutation-testing gate for agent-written tests.** Weak tests let wrong patches pass; no
   primary source for the effect on agent-written tests was verified.
 - **Review action past its defaults change** — done: the pin crossed it with the permission mode
-  set explicitly in every workflow, so the allow list is still the complete list. The jobs that run
+  set explicitly in every workflow and routine template, so the allow list is still the complete list. The jobs that run
   on an issue, a label or a comment are only exercised when one of those happens.
 - **Marketplace listing** — still a human step ([31](31-distribution.md)).

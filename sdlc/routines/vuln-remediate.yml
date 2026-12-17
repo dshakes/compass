@@ -33,7 +33,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Scan and remediate
-        uses: anthropics/claude-code-action@787c5a0ce96a9a6cfb050ea0c8f4c05f2447c251 # v1
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # PAT so the remediation push re-triggers the Reviewer/QA on the new PR (else default token won't chain).

@@ -7,8 +7,8 @@ All notable changes to this project are documented here. Format loosely follows
 
 ### Changed
 
-- **Review action moved across its security-defaults change** (pin now 1.0.298). Every agent workflow
-  sets its permission mode explicitly (`default` for prompt-driven jobs, `acceptEdits` for the mention
+- **Review action moved across its security-defaults change** (pin now 1.0.298). Every agent workflow and
+  routine template sets its permission mode explicitly (`default` for prompt-driven jobs, `acceptEdits` for the mention
   job), so `--allowedTools` stays the complete list: the newer default lets a safety review pass calls
   no allow rule covers, which would have quietly widened the read-only reviewers. The new restrictions
   on pull requests from authors without write access, and the skip of fork pull requests, are left on.
