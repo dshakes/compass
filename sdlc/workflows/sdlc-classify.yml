@@ -29,7 +29,7 @@ jobs:
           fetch-depth: 0
       - name: Classify the change
         id: classify
-        uses: anthropics/claude-code-action@6d5ae526d25ce88daa2200be073e1a373167f064 # v1
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # claude-code-action v1.0.134+ does an app-token exchange that requires a token
@@ -54,8 +54,12 @@ jobs:
             - infra: CI / deploy / IaC / migrations / build
             - docs: documentation only
             - core: core library / business logic (default if mixed/unclear)
+          # Pinned permission mode: newer action releases start sessions in auto mode, where a
+          # safety review can let through a call that no allow rule covers. This pipeline relies
+          # on --allowedTools being the complete list, so keep the earlier mode explicitly.
           claude_args: |
             --model haiku
+            --permission-mode default
             --max-turns 6
             --max-budget-usd 0.30
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*)"
