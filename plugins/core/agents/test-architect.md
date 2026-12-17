@@ -62,3 +62,4 @@ teeth: each new test fails on the pre-change code ✓
 - Don't test the framework or the mocks; test *this repo's* behavior.
 - Keep tests deterministic — seed RNG, fake the clock, no real network in unit tests.
 - Match the repo's style so the tests look like they were always there.
+- When a test command exists, run `compass mutate -- <test cmd>` on your own new tests; surviving mutants mean tests that pass but assert nothing, so strengthen them.

@@ -272,6 +272,7 @@ Everything below is **on after one install** or a single opt-in — the autonomo
 | 🧪 | **Red-team hardening** | 413-case, 12-class corpus with per-class P/R; `--detector` benchmarks any guardrail; defends vs prompt-injection, config poisoning, safety-override, malware & insecure code | [17-red-team](docs/17-red-team.md) |
 | ⚑ | **Flow gate** | taint a session on outside content, then warn/ask before an action that can carry data out · `compass flow` · `⚑ untrusted` status badge · not a sandbox | [36-flow-gate](docs/36-flow-gate.md) |
 | 📌 | **Tool pinning** | hash MCP launch specs, skills, agents, commands, hook scripts and plugins into a lockfile; flag what changed since you approved it, warn/ask when a changed one is called · `compass pin` · detects change, not malice | [37-tool-pinning](docs/37-tool-pinning.md) |
+| 🧬 | **Mutation gate** | break the changed lines one at a time in a throwaway worktree and check your tests fail; survivors are tests that assert nothing · `compass mutate` · text-level, one test run per mutant | [38-mutation-gate](docs/38-mutation-gate.md) |
 | 🧭 | **Cost-tier router** | a standalone, reusable module — keyword heuristic → optional classifier → judge cascade; eval-gated | [router/](router/) |
 | 🎚 | **Profiles & one policy** | `compass profile strict\|standard\|solo` · tighten-only `.compass/policy.conf` · fail-closed hooks · `compass scan --config` audits your own agent config | [30-advanced](docs/30-advanced-config.md) |
 | 🔏 | **Verified install** | one-line install that verifies the attestation first · install record · `compass repair` · record-driven uninstall · `--only budget` | [31-distribution](docs/31-distribution.md) |
@@ -310,6 +311,7 @@ Built to be **trusted before it's run** — and honest about its limits.
 **[Flow gate](docs/36-flow-gate.md)** — taint on untrusted input, a gate on actions that can carry data out; what it stops, what it doesn't, and the corpus behind it.
 
 **[Tool pinning](docs/37-tool-pinning.md)** — a tool you approved can change later; a lockfile of what you approved, and what a static check can and cannot see.
+**[Mutation gate](docs/38-mutation-gate.md)** — do the tests for a change fail when the change is wrong? Break each changed line, rerun, count survivors.
 **[Fundamentals → The layers](docs/22-the-layers.md)** — prompt/context/harness/loop/graph, dated and evidence-graded, with a rubric for the next one.
 **[Fundamentals → Context](docs/23-context.md)** — the context window as a budget you spend, not a container you fill.
 **[Fundamentals → Harness](docs/24-harness.md)** — everything around the model that isn't the model, and the evidence it moves outcomes more than the model does.

@@ -96,6 +96,11 @@ hook is fail-open like every compass hook; under `compass profile strict` its wi
   is only hashed up to that count.
 - `settings.json` (permissions and hook wiring) is not pinned: it changes every time you approve a
   permission. `compass scan --config` audits it instead.
+- **Directories another tool rewrites show up as drift.** A skills folder that a sync service
+  refreshes will differ from the lockfile through no action of yours; re-pin after reviewing it.
+- Checked in a real headless session for a changed project skill: reported at session start,
+  warned on use, and refused under `pin_enforce=1`. The MCP path is covered by fixtures; a plugin
+  server's tool-name prefix was read off a live tool list, not exercised end to end.
 - What the model is told at session start is a count by kind, never a file or server name — names
   are attacker-chosen text. `compass pin check` in your terminal shows the names.
 - Defense-in-depth, not a sandbox. It composes with the [flow gate](36-flow-gate.md): pinning asks

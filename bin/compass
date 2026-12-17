@@ -89,6 +89,10 @@ usage: compass <command> [args]
                            agent/command/hook/plugin files into ~/.compass/pins.json; a
                            mismatch warns (asks, under strict) before the tool runs.
                            --live also hashes stdio servers' tool descriptions (spawns them).
+  mutate  [--base REF] [--files P.. --all-lines] [--max N] [--min-score PCT] [--in-place] -- TEST_CMD...
+                           Mutation gate: break the changed lines one at a time in a throwaway
+                           worktree and check your tests notice. Survivors = tests that assert
+                           nothing. Text-level; cost is one test run per mutant.
   redteam [--eval|--scan] [--json]
                            Measure prompt-injection resistance: score the detectors
                            against the corpus (CI-gated) + scan this repo's untrusted
@@ -158,6 +162,7 @@ case "$cmd" in
   profile)  run profile "$@" ;;
   flow)     run flow "$@" ;;
   pin)      run pin "$@" ;;
+  mutate)   run mutate "$@" ;;
   redteam)  run redteam "$@" ;;
   verify)   exec "$SCRIPTS/verify-release.sh" "$@" ;;
   trace)    run trace "$@" ;;
