@@ -619,6 +619,7 @@ Looked for, not found — with the caveat above:
   can deny but not ask, and neither has been exercised in a live session yet.
 - **Mutation-testing gate for agent-written tests.** Weak tests let wrong patches pass; no
   primary source for the effect on agent-written tests was verified.
-- **Review action past its defaults change.** The pin moved to the last release before the
-  change; crossing it (auto-mode default, restrictions on untrusted PRs) is still to do.
+- **Review action past its defaults change** — done: the pin crossed it with the permission mode
+  set explicitly in every workflow, so the allow list is still the complete list. The jobs that run
+  on an issue, a label or a comment are only exercised when one of those happens.
 - **Marketplace listing** — still a human step ([31](31-distribution.md)).
