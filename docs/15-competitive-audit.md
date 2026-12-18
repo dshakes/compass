@@ -616,9 +616,11 @@ Looked for, not found — with the caveat above:
   ([37](37-tool-pinning.md)); static by default, so a remote server's description change needs
   `--live`.
 - **Flow rules in other harnesses' hooks** — adapters shipped ([36](36-flow-gate.md)); their hooks
-  can deny but not ask, and neither has been exercised in a live session yet.
-- **Mutation-testing gate for agent-written tests.** Weak tests let wrong patches pass; no
-  primary source for the effect on agent-written tests was verified.
+  can deny but not ask, and neither has gated a tool call in a live session yet (one is not
+  installed here, the other has no credentials configured).
+- **Mutation-testing gate for agent-written tests** — shipped as `compass mutate`
+  ([38](38-mutation-gate.md)): text-level, report-only by default. No primary source for the size
+  of the effect on agent-written tests was verified; the tool measures, it does not claim one.
 - **Review action past its defaults change** — done: the pin crossed it with the permission mode
   set explicitly in every workflow and routine template, so the allow list is still the complete list. The jobs that run
   on an issue, a label or a comment are only exercised when one of those happens.

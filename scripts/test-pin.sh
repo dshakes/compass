@@ -222,6 +222,9 @@ command rm -f "$MARK"; hk l1 SessionStart; [ ! -e "$MARK" ] && ok "the hook neve
 cli check --live --project-servers --timeout 2; eq "check --live sees the rewritten description: exit 1" "$RC" 1; has "names the tool" "$OUT" "tool fake/echo"
 lacks "the unchanged tool is not flagged" "$OUT" "fake/other"
 cli --live --project-servers --timeout 2; cli check --live --project-servers --timeout 2; eq "re-pinning accepts it" "$RC" 0
+# Found by `compass mutate`: nothing checked that pinning WITHOUT --live starts no server.
+command rm -f "$MARK"; cli --project-servers; cli check --project-servers
+if [ -e "$MARK" ]; then no "a server ran without --live"; else ok "without --live no server is started"; fi
 
 echo "pin: $pass passed, $fail failed"
 [ "$fail" = 0 ]

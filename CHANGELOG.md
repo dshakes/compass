@@ -5,6 +5,14 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+
+- **Mutation gate** (`compass mutate`, `docs/38-mutation-gate.md`): breaks each changed line in a small
+  mechanical way, reruns your test command, and reports the breaks no test caught. Runs in a throwaway
+  worktree by default; `--min-score` turns the report into a gate. Report-only unless you set it.
+  Run on the pinning code it found a missing test (pinning without `--live` must start no server),
+  now added.
+
 ### Changed
 
 - **Review action moved across its security-defaults change** (pin now 1.0.298). Every agent workflow and

@@ -89,6 +89,9 @@ jobs:
       - name: Tool pinning (lockfile drift · warn/ask hooks · --live against a fake MCP server)
         run: bash scripts/test-pin.sh
 
+      - name: Mutation gate (kill/survive · sandbox hygiene · --in-place safety)
+        run: bash scripts/test-mutate.sh
+
       - name: Held-out external red-team score (offline)
         run: bash scripts/test-redteam-external.sh
 
