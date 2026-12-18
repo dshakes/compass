@@ -80,6 +80,13 @@ OUT="$("$M" --base HEAD~1 -- true 2>&1)"; has "comment tail and prose are not mu
 printf 'if a == b; then :; fi  # same == same\n' >app.sh; git commit -qam tail
 OUT="$("$M" --base HEAD~1 -- true 2>&1)"; has "code before a comment tail is mutated, the tail kept" "$OUT" "a != b; then :; fi  # same == same"
 
+echo "mutate — symlinks and paths outside the repo are never mutated:"
+printf 'if a == b; then :; fi\n' >"$TMP/outside.sh"; cp "$TMP/outside.sh" "$TMP/outside.orig"
+ln -s "$TMP/outside.sh" link.sh; git add link.sh; git commit -qm link
+OUT="$("$M" --files link.sh "$TMP/outside.sh" --all-lines -- true 2>&1)"
+has "symlink and outside path: nothing to mutate" "$OUT" "no mutable changed lines"
+if cmp -s "$TMP/outside.sh" "$TMP/outside.orig"; then ok "file outside the repo untouched"; else no "file outside the repo was modified"; fi
+
 echo "mutate — sampling ceiling:"
 newrepo r3; R3="$TMP/r3"
 for i in 1 2 3 4 5 6 7 8 9 10; do echo "[ $i -eq $i ] || exit 1"; done >"$R3/app.sh"

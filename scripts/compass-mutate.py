@@ -152,10 +152,13 @@ def main() -> int:
         if a.files:
             keep = {os.path.relpath(Path(f).resolve(), root.resolve()) for f in a.files}
             wanted = {k: v for k, v in wanted.items() if k in keep}
+    rroot = root.resolve()
     cands: list[tuple[str, int, str, str]] = []
     for path in sorted(wanted):
         f = root / path
-        if skip_file(path) or not f.is_file():
+        # A symlink, or a path that resolves outside the repo, would be read and written
+        # through — outside the sandbox. Only plain files under the root are mutated.
+        if skip_file(path) or f.is_symlink() or not f.is_file() or rroot not in f.resolve().parents:
             continue
         lines = read(f).split("\n")
         for n in sorted(set(wanted[path] or range(1, len(lines) + 1))):
