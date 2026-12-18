@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-18
+
 ### Added
 
 - **Mutation gate** (`compass mutate`, `docs/38-mutation-gate.md`): breaks each changed line in a small
