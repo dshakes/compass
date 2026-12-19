@@ -7,12 +7,15 @@ All notable changes to this project are documented here. Format loosely follows
 
 ### Fixed
 
-- **Re-rendering settings no longer drops what other tools wrote.** With an overlay or a fail-closed
-  profile, `~/.claude/settings.json` is a rendered file that Claude Code, terminal integrations and
-  plugin toggles also write to; `compass profile` and the installer used to overwrite it from scratch.
-  Foreign hooks, keys and plugin entries are now carried over; compass's values win conflicts and
-  permissions are never carried. `compass drift` compares against the same render, so a release that
-  adds a hook now shows up as drift until you re-render (previously it could sit unregistered).
+- **Re-rendering settings says what it drops, and drift sees foreign entries.** With an overlay or a
+  fail-closed profile, `~/.claude/settings.json` is a rendered file other programs also write to. A
+  re-render now keeps an allowlist from it (display/notification preferences, plugins switched off),
+  prints everything else it drops and keeps the old file as a backup. `compass drift` names any hook or
+  key in the installed file that the render would not produce, so a planted hook or a key that turns
+  hooks off is visible. A malformed previous file can no longer make the render fall back to the
+  fail-open shipped settings.
+- **Overlay hooks are added, not substituted.** Hooks in `claude/settings.local.json` now join compass's
+  for the same event; before, an overlay event replaced compass's hooks for it.
 
 ## [2.6.0] - 2026-12-18
 

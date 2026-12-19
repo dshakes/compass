@@ -56,32 +56,60 @@ settings_file() {
     echo "compass profile: jq missing — using shipped settings (no overlay, hooks fail open)" >&2
     echo "$shipped"; return
   fi
-  local prev="${COMPASS_SETTINGS_PRESERVE_FROM:-$merged}"   # drift passes the live file
-  { if [ -f "$overlay" ]; then jq -s '.[0] * .[1]' "$shipped" "$overlay"; else cat "$shipped"; fi; } \
-    | render | carry_over "$prev" >"$merged.tmp" && mv "$merged.tmp" "$merged" || { rm -f "$merged.tmp"; echo "$shipped"; return; }
+  local prev="${COMPASS_SETTINGS_PRESERVE_FROM:-$merged}" out   # drift passes the live file
+  out="$({ if [ -f "$overlay" ]; then overlay_merge "$shipped" "$overlay"; else cat "$shipped"; fi; } | render)" \
+    || { echo "$shipped"; return; }
+  [ -n "$out" ] || { echo "$shipped"; return; }
+  # A hostile or malformed previous file must never cost the render (e.g. fail_closed):
+  # if carrying fails, install the render without it.
+  printf '%s\n' "$out" | carry_over "$prev" >"$merged.tmp" 2>/dev/null || printf '%s\n' "$out" >"$merged.tmp"
+  [ -z "${COMPASS_SETTINGS_PRESERVE_FROM:-}" ] && dropped_report "$prev" "$merged.tmp"
+  mv "$merged.tmp" "$merged" || { rm -f "$merged.tmp"; echo "$shipped"; return; }
   echo "$merged"
 }
 
-# Settings JSON on stdin + the previously installed file → the new settings plus what other
-# tools wrote into the old one (Claude Code, terminal integrations, plugin toggles): hooks
-# that are not compass's, top-level keys and object entries the new render does not define.
-# Compass's values win every conflict, and permissions are never carried, so a re-render can
-# drop an entry another tool wrote but can never widen an allowlist.
-# ponytail: "not compass's" = the command does not run from .claude/hooks/; key-level merge only.
+# Shipped + the personal overlay. The overlay is the user's own file (trusted, gitignored):
+# a deep merge, except that its hooks are ADDED to compass's per event instead of replacing them.
+overlay_merge() {
+  jq -s '(.[0].hooks // {}) as $a | (.[1].hooks // {}) as $b | (.[0] * .[1])
+    | if ($a + $b | length) == 0 then . else .hooks = ($a + ($b | with_entries(.value = (($a[.key] // []) + (.value // []))))) end' "$1" "$2"
+}
+
+# What a re-render keeps from the previously installed file, which other programs also write.
+# ALLOWLIST: display/notification preferences, and plugin entries switched OFF. Nothing else:
+# not hooks (persistent code), not env, helpers, MCP or permission keys. Anything dropped is
+# reported (dropped_report) and kept in a backup; to keep a hook, put it in the overlay.
+CARRY_KEYS='["theme","tui","verbose","inputNeededNotifEnabled","agentPushNotifEnabled","preferredNotifChannel","spinnerTipsEnabled","outputStyle"]'
 carry_over() {
   [ -f "$1" ] && jq -e 'type == "object"' "$1" >/dev/null 2>&1 || { cat; return; }
-  jq --slurpfile prev "$1" --arg re '[.]claude/hooks/' '
+  jq --slurpfile prev "$1" --argjson keys "$CARRY_KEYS" '
     $prev[0] as $old
-    | ($old | with_entries(select(.key != "permissions"))) + .
-    | reduce ($old | to_entries[] | select(.key != "hooks" and .key != "permissions"
-        and (.value | type) == "object")) as $e (.;
-        if (.[$e.key] | type) == "object" then .[$e.key] = ($e.value + .[$e.key]) else . end)
-    | reduce (($old.hooks // {}) | to_entries[]) as $h (.;
-        ([(.hooks[$h.key] // [])[].hooks[]?.command]) as $have
-        | ($h.value | map(.hooks |= map(select(((.command // "") | test($re) | not)
-            and ((.command // "") as $c | $have | index($c) | not))))
-            | map(select(.hooks | length > 0))) as $foreign
-        | if ($foreign | length) > 0 then .hooks[$h.key] = ((.hooks[$h.key] // []) + $foreign) else . end)'
+    | ($old | with_entries(select(.key as $k | $keys | index($k)))) + .
+    | if ($old.enabledPlugins | type) == "object" then
+        .enabledPlugins = (($old.enabledPlugins | with_entries(select(.value == false)))
+                           + (.enabledPlugins // {}))
+      else . end'
+}
+
+# Name what the previous file had that the new one drops (hooks, keys, plugin entries).
+dropped_report() {
+  local prev="$1" new="$2" d bak
+  [ -f "$prev" ] && [ -f "$new" ] || return 0
+  d="$(jq -r --slurpfile n "$new" '
+    def cmds(h): [h // {} | to_entries[] | select((.value | type) == "array") | .key as $e
+                  | .value[] | (.hooks? // [])[]? | "\($e): \(.command // "?")"];
+    (cmds(.hooks) - cmds($n[0].hooks))[]? ,
+    ((keys - ($n[0] | keys)) | map("key: " + .))[]? ,
+    (((.enabledPlugins // {}) | to_entries | map(select(.value == true)) | map(.key))
+      - (($n[0].enabledPlugins // {}) | to_entries | map(select(.value == true)) | map(.key))
+      | map("plugin on: " + .))[]?' "$prev" 2>/dev/null)" || return 0
+  [ -n "$d" ] || return 0
+  bak="$prev.bak.$(date +%Y%m%d%H%M%S)"; cp -p "$prev" "$bak" 2>/dev/null || bak="(backup failed)"
+  { echo "compass profile: the re-render dropped entries another program wrote into the installed settings:"
+    printf '%s\n' "$d" | sed 's/^/  - /' | head -40
+    echo "  previous file kept at: $bak"
+    echo "  to keep a hook or setting, add it to claude/settings.local.json (hooks there are added, not replaced)"
+  } >&2
 }
 
 show() {

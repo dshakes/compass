@@ -77,11 +77,16 @@ anything. `compass doctor` checks that the rendered settings carry the field and
 your `claude` is new enough to honor it.
 
 The rendered file (`claude/settings.merged.json`, used whenever there is a personal overlay or a
-fail-closed profile) is also what Claude Code and other tools write into: a terminal's notification
-hooks, plugin toggles, preferences. A re-render keeps those. It carries over hooks that do not run
-from `.claude/hooks/`, top-level keys and object entries the new render does not define. Compass's
-values win every conflict, and `permissions` is never carried, so a re-render cannot widen an allow
-list. `compass drift` compares against the same result and ignores hook order.
+fail-closed profile) is also written by Claude Code and other programs. A re-render keeps only an
+allowlist from it: display and notification preferences, and plugins switched **off**. Everything
+else is dropped: hooks, `env`, credential and MCP keys, permissions. That includes anything a
+prompt-injected agent wrote there, because the file is how such a write would persist. What was
+dropped is printed, and the previous file is kept as `settings.merged.json.bak.<time>`.
+
+To keep another program's hook (a terminal integration, say), put it in `claude/settings.local.json`.
+Hooks in the overlay are added to compass's for that event, not substituted for them.
+`compass drift` compares the installed file with that render and names any hook or key it would not
+produce.
 
 ## One policy, three harnesses
 

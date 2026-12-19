@@ -54,7 +54,14 @@ for n in settings.json CLAUDE.md statusline.sh agents commands skills workflows 
       elif cmp -s <(jq -S "$norm" "$exp" 2>/dev/null) <(jq -S "$norm" "$t" 2>/dev/null); then
         ok "$n: linked to the rendered profile settings (settings.merged.json, current)"
       else
-        drift "$n: settings.merged.json is stale for the current settings/overlay/profile — run 'compass profile <name>' or re-run the installer"
+        drift "$n: settings.merged.json differs from what compass would render — run 'compass profile <name>' (it lists and backs up anything it drops)"
+        # Name what is in the live file but not in the render: another program's hook or key, or tampering.
+        jq -r --slurpfile e "$exp" '
+          def cmds(h): [h // {} | to_entries[] | select((.value | type) == "array") | .key as $v
+                        | .value[] | (.hooks? // [])[]? | "\($v): \(.command // "?")"];
+          ((cmds(.hooks) - cmds($e[0].hooks)) | unique | map("not rendered — hook " + .))[]?,
+          ((keys - ($e[0] | keys)) | map("not rendered — key " + .))[]?' "$t" 2>/dev/null \
+          | head -20 | sed 's/^/        /'
       fi
       rm -rf "$exp_dir"
     else warn "$n: linked to a DIFFERENT source ($tgt) — not this repo"; fi
