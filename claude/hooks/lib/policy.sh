@@ -68,6 +68,8 @@ _policy_first_catastrophic_target() {
   local tok
   for tok in $1; do
     case "$tok" in -*|find|rm) continue ;; esac
+    # an argument made only of quotes ("" or '') is an empty string, not root
+    case "$tok" in *[!\"\']*) ;; *) continue ;; esac
     if _policy_is_catastrophic_target "$tok"; then printf '%s' "$tok"; return 0; fi
   done
 }
@@ -191,22 +193,33 @@ danger_reason() {
   local self; self="$(agent_config_cmd_reason "$norm")"
   [ -n "$self" ] && { printf '%s' "$self"; return 0; }
 
-  # 1 · Recursive delete of root / home / a system dir (any flag ordering or form).
-  if printf '%s' "$norm" | grep -Eq -- '(^| )rm( |$)' && _policy_has_recursive_flag "$norm"; then
-    local bad; bad="$(_policy_first_catastrophic_target "$norm")"
-    if [ -n "$bad" ]; then
-      printf 'Blocked recursive delete of root/home/system path (%s). Narrow the target to a subdirectory if intentional.' "$bad"; return 0
+  # 1 · Recursive delete of root / home / a system dir (any flag ordering or form), and
+  # 1b · find <root> … -delete / -exec rm — the rm-free recursive delete.
+  # Judged per command in a chain (split on newline ; && ||), so `jq -r '.a // .b'` in one
+  # command is not read as `rm -r //` in another. A pipe stays inside one segment, so
+  # `echo / | xargs rm -rf` is still judged as a whole.
+  # ponytail: splitting ignores quoting; a split inside a quoted string only adds segments.
+  local seg bad bsl='\' nl='
+'
+  # A trailing backslash continues the SAME command onto the next line: join first, or the
+  # split below would tear `rm`, its flag and its target into separate pieces.
+  local joined="${cmd//"$bsl$nl"/ }"   # quoted: a literal backslash, not an escape
+  while IFS= read -r seg; do
+    seg="$(printf '%s' "$seg" | tr -s '[:space:]' ' ')"
+    if printf '%s' "$seg" | grep -Eq -- '(^| )rm( |$)' && _policy_has_recursive_flag "$seg"; then
+      bad="$(_policy_first_catastrophic_target "$seg")"
+      if [ -n "$bad" ]; then
+        printf 'Blocked recursive delete of root/home/system path (%s). Narrow the target to a subdirectory if intentional.' "$bad"; return 0
+      fi
     fi
-  fi
-
-  # 1b · find <root> … -delete  /  -exec rm — the rm-free recursive delete.
-  if printf '%s' "$norm" | grep -Eq -- '(^| )find ' \
-     && printf '%s' "$norm" | grep -Eq -- '(-delete( |$)|-exec +rm)'; then
-    local bad2; bad2="$(_policy_first_catastrophic_target "$norm")"
-    if [ -n "$bad2" ]; then
-      printf 'Blocked `find … -delete` rooted at a catastrophic path (%s).' "$bad2"; return 0
+    if printf '%s' "$seg" | grep -Eq -- '(^| )find ' \
+       && printf '%s' "$seg" | grep -Eq -- '(-delete( |$)|-exec +rm)'; then
+      bad="$(_policy_first_catastrophic_target "$seg")"
+      if [ -n "$bad" ]; then
+        printf 'Blocked `find … -delete` rooted at a catastrophic path (%s).' "$bad"; return 0
+      fi
     fi
-  fi
+  done < <(printf '%s\n' "$joined" | sed -e 's/&&/;/g' -e 's/||/;/g' | tr ';' '\n')
 
   # 2 · Fork bomb / raw disk writes / chmod-777 on system paths.
   case "$norm" in

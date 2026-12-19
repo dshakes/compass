@@ -7,6 +7,13 @@ All notable changes to this project are documented here. Format loosely follows
 
 ### Fixed
 
+- **Recursive-delete guard judges each command in a chain on its own.** A chain such as
+  `cd x && rm -r d && jq -r '.a // .b' f` was blocked, because the `//` from the later jq filter was
+  read as the delete's target; an empty `""` argument also counted as root. Commands split on `;`,
+  `&&`, `||` and newlines are now judged one at a time (a pipe stays one unit, so piping a path into
+  `xargs rm -rf` is still blocked), and an argument made only of quotes is ignored. Eleven new corpus
+  rows cover both directions.
+
 - **Re-rendering settings says what it drops, and drift sees foreign entries.** With an overlay or a
   fail-closed profile, `~/.claude/settings.json` is a rendered file other programs also write to. A
   re-render now keeps an allowlist from it (display/notification preferences, plugins switched off),

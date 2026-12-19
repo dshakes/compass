@@ -66,3 +66,14 @@ allow	dd if=input.img of=output.img bs=1M
 allow	echo done > status.txt
 allow	go test ./...
 allow	npm run build
+block	echo ok; rm -rf /
+block	cd /tmp && rm -rf ~
+block	echo / | xargs rm -rf
+block	bash -c "cd x; rm -rf /"
+block	rm -rf "" /usr
+block	find / -name x -delete; echo done
+allow	command rm x.sh && jq -r '.a // "none"' f.json
+allow	cd /tmp && command rm -r scratch.d && jq -r '.x // "?"' y.json
+allow	for p in "" b; do echo $p; done; command rm -f /tmp/a.jsonl
+allow	rm -rf ""
+allow	grep -r foo / ; rm notes.txt
