@@ -10,7 +10,7 @@ All notable changes to this project are documented here. Format loosely follows
 - **Re-rendering settings says what it drops, and drift sees foreign entries.** With an overlay or a
   fail-closed profile, `~/.claude/settings.json` is a rendered file other programs also write to. A
   re-render now keeps an allowlist from it (display/notification preferences, plugins switched off),
-  prints everything else it drops and keeps the old file as a backup. `compass drift` names any hook or
+  prints everything else it drops and keeps the old file in `~/.compass/backups` (owner-only). `compass drift` names any hook or
   key in the installed file that the render would not produce, so a planted hook or a key that turns
   hooks off is visible. A malformed previous file can no longer make the render fall back to the
   fail-open shipped settings.

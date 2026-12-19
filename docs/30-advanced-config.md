@@ -81,7 +81,7 @@ fail-closed profile) is also written by Claude Code and other programs. A re-ren
 allowlist from it: display and notification preferences, and plugins switched **off**. Everything
 else is dropped: hooks, `env`, credential and MCP keys, permissions. That includes anything a
 prompt-injected agent wrote there, because the file is how such a write would persist. What was
-dropped is printed, and the previous file is kept as `settings.merged.json.bak.<time>`.
+dropped is printed, and the previous file is kept in `~/.compass/backups/` (owner-only).
 
 To keep another program's hook (a terminal integration, say), put it in `claude/settings.local.json`.
 Hooks in the overlay are added to compass's for that event, not substituted for them.

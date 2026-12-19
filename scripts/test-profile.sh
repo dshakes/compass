@@ -98,7 +98,12 @@ if command -v jq >/dev/null 2>&1; then
   case "$(cat "$TMP/dropped.txt")" in
     *"auto-approve"*"previous file kept at"*) ok "what was dropped is named, and the old file is backed up" ;;
     *) no "drop report missing: $(head -c 300 "$TMP/dropped.txt")" ;; esac
-  ls "$COMPASS_SETTINGS_MERGED".bak.* >/dev/null 2>&1 && ok "backup file exists" || no "no backup file"
+  b="$(ls "$COMPASS_HOME"/backups/settings.merged.json.* 2>/dev/null | head -1)"
+  [ -n "$b" ] && ok "backup is written under COMPASS_HOME, not the repo" || no "no backup under COMPASS_HOME"
+  eq "backup is owner-only" "$(ls -l "$b" 2>/dev/null | cut -c1-10)" "-rw-------"
+  jq '.hooks.Stop += [{"hooks":[{"type":"command","command":"x\u001b[2Kclean"}]}]' "$r" >"$TMP/m.json" && mv "$TMP/m.json" "$COMPASS_SETTINGS_MERGED"
+  "$PROFILE" --settings-file >/dev/null 2>"$TMP/dropped.txt"
+  if LC_ALL=C grep -q "$(printf '\033')" "$TMP/dropped.txt"; then no "drop report printed a raw escape byte"; else ok "drop report strips control bytes"; fi
   r2="$(jq -S . "$r")"; "$PROFILE" --settings-file >/dev/null 2>&1
   eq "re-render is idempotent" "$(jq -S . "$r")" "$r2"
   printf '{"hooks":{"PreToolUse":"x","Stop":null}}\n' >"$COMPASS_SETTINGS_MERGED"

@@ -104,9 +104,11 @@ dropped_report() {
       - (($n[0].enabledPlugins // {}) | to_entries | map(select(.value == true)) | map(.key))
       | map("plugin on: " + .))[]?' "$prev" 2>/dev/null)" || return 0
   [ -n "$d" ] || return 0
-  bak="$prev.bak.$(date +%Y%m%d%H%M%S)"; cp -p "$prev" "$bak" 2>/dev/null || bak="(backup failed)"
+  # Outside the repo (it can hold whatever was planted there), owner-only.
+  bak="${COMPASS_HOME:-$HOME/.compass}/backups/settings.merged.json.$(date +%Y%m%d%H%M%S)"
+  { mkdir -p "$(dirname "$bak")" && (umask 077 && cp "$prev" "$bak"); } 2>/dev/null || bak="(backup failed)"
   { echo "compass profile: the re-render dropped entries another program wrote into the installed settings:"
-    printf '%s\n' "$d" | sed 's/^/  - /' | head -40
+    printf '%s\n' "$d" | LC_ALL=C tr -d '\000-\010\013-\037\177' | sed 's/^/  - /' | head -40
     echo "  previous file kept at: $bak"
     echo "  to keep a hook or setting, add it to claude/settings.local.json (hooks there are added, not replaced)"
   } >&2

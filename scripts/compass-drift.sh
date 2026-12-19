@@ -61,7 +61,7 @@ for n in settings.json CLAUDE.md statusline.sh agents commands skills workflows 
                         | .value[] | (.hooks? // [])[]? | "\($v): \(.command // "?")"];
           ((cmds(.hooks) - cmds($e[0].hooks)) | unique | map("not rendered — hook " + .))[]?,
           ((keys - ($e[0] | keys)) | map("not rendered — key " + .))[]?' "$t" 2>/dev/null \
-          | head -20 | sed 's/^/        /'
+          | LC_ALL=C tr -d '\000-\010\013-\037\177' | head -20 | sed 's/^/        /'
       fi
       rm -rf "$exp_dir"
     else warn "$n: linked to a DIFFERENT source ($tgt) — not this repo"; fi
