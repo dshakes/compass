@@ -65,7 +65,7 @@ contract. Every bypass the audit found is closed:
 | `git push origin +main` (plus-refspec), `git -c k=v push --force` | blocked |
 
 This is **"policy-as-code with an eval"**: [`scripts/test-protect-paths.sh`](../scripts/test-protect-paths.sh)
-is a 147-case labeled corpus (must-block / must-allow; distinct from the 61-case
+is a 147-case labeled corpus (must-block / must-allow; distinct from the 72-case
 `compass bench` corpus) — the highest-stakes file finally
 has a test, and it found 3 real bugs while being written. Still footgun-prevention, **not
 a security boundary** — unchanged framing.
@@ -99,7 +99,7 @@ closes the audit's DRIFT finding), **least privilege** (every workflow declares
 untrusted `${{ github.event.* }}` inside a `run:` block).
 
 ### Reproducible benchmark (R8)
-`compass bench` — guardrail **100% precision / 100% recall** over 61 cases, router
+`compass bench` — guardrail **100% precision / 100% recall** over 72 cases, router
 **96.9%** accuracy — deterministic, CI-gated on floors. The model-driven SDLC fix-rate
 bench (`compass bench --sdlc <fixtures>`) is a documented, locally-runnable harness
 (needs tokens; honestly **not** CI-gated).
