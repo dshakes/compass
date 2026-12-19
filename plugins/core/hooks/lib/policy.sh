@@ -199,7 +199,11 @@ danger_reason() {
   # command is not read as `rm -r //` in another. A pipe stays inside one segment, so
   # `echo / | xargs rm -rf` is still judged as a whole.
   # ponytail: splitting ignores quoting; a split inside a quoted string only adds segments.
-  local seg bad
+  local seg bad bsl='\' nl='
+'
+  # A trailing backslash continues the SAME command onto the next line: join first, or the
+  # split below would tear `rm`, its flag and its target into separate pieces.
+  local joined="${cmd//"$bsl$nl"/ }"   # quoted: a literal backslash, not an escape
   while IFS= read -r seg; do
     seg="$(printf '%s' "$seg" | tr -s '[:space:]' ' ')"
     if printf '%s' "$seg" | grep -Eq -- '(^| )rm( |$)' && _policy_has_recursive_flag "$seg"; then
@@ -215,7 +219,7 @@ danger_reason() {
         printf 'Blocked `find … -delete` rooted at a catastrophic path (%s).' "$bad"; return 0
       fi
     fi
-  done < <(printf '%s\n' "$cmd" | sed -e 's/&&/;/g' -e 's/||/;/g' | tr ';' '\n')
+  done < <(printf '%s\n' "$joined" | sed -e 's/&&/;/g' -e 's/||/;/g' | tr ';' '\n')
 
   # 2 · Fork bomb / raw disk writes / chmod-777 on system paths.
   case "$norm" in

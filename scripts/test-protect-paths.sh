@@ -27,6 +27,18 @@ must_allow() { local r; r="$(danger_reason "$1")"; [ -z "$r" ] && ok "allow  $1"
 # secret_blocked / secret_allowed for the file-write path.
 secret_blocked() { local r; r="$(secret_file_reason "$1")"; [ -n "$r" ] && ok "SECRET $1" || no "should block secret: $1"; }
 secret_allowed() { local r; r="$(secret_file_reason "$1")"; [ -z "$r" ] && ok "ok-file $1" || no "should allow file: $1"; }
+
+# Line continuations: a trailing backslash joins lines into ONE command, so a delete split
+# across them must still be caught (adversarial review of the per-command split).
+echo "recursive delete across a line continuation:"
+NL=$'\n'; BS='\'
+must_block "rm -rf $BS$NL/"
+must_block "rm $BS$NL-rf /"
+must_block "rm -r $BS$NL/etc"
+must_block "rm --recursive $BS$NL--force /"
+must_block "find / -name x $BS$NL-delete"
+must_block "echo hi$NL""rm -rf /"
+must_allow "cd /tmp && command rm -r scratch.d$NL""jq -r '.x // 1' y.json"
 # config_blocked / config_allowed for the agent self-protection file-write path.
 config_blocked() { local r; r="$(agent_config_reason "$1")"; [ -n "$r" ] && ok "CONFIG $1" || no "should block config: $1"; }
 config_allowed() { local r; r="$(agent_config_reason "$1")"; [ -z "$r" ] && ok "ok-file $1" || no "should allow file: $1"; }
