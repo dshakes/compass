@@ -75,6 +75,23 @@ if command -v jq >/dev/null 2>&1; then
   r="$("$PROFILE" --settings-file)"
   r="$(jq -c '[.hooks[][]?.hooks[]? | select(.onFailure=="block") | .command | split("/") | last] | sort' "$r")"
   eq "strict render: onFailure=block on exactly the security hooks" "$r" '["budget-gate.sh","flow-gate.sh","pin-check.sh","protect-paths.sh","scan-prompt.sh"]'
+  # Other tools write into the installed file; a re-render must keep that and never widen permissions.
+  jq '.hooks.Stop = ((.hooks.Stop // []) + [{"hooks":[{"type":"command","command":"/opt/term/notify stop"}]}])
+      | .hooks.Notification = [{"hooks":[{"type":"command","command":"/opt/term/notify note"}]}]
+      | .hooks.PreToolUse = (.hooks.PreToolUse | map(.hooks |= map(select((.command | test("pin-check")) | not))))
+      | .tuiFlag = true | .enabledPlugins = ((.enabledPlugins // {}) + {"x@y": true})
+      | .permissions.allow += ["Bash(*)"] | .permissions.deny = []' \
+    "$COMPASS_SETTINGS_MERGED" >"$TMP/m.json" && mv "$TMP/m.json" "$COMPASS_SETTINGS_MERGED"
+  r="$("$PROFILE" --settings-file)"
+  eq "re-render keeps another tool's hooks" "$(grep -c '/opt/term/notify' "$r")" 2
+  eq "re-render keeps another tool's keys and plugin toggles" "$(jq -c '[.tuiFlag, .enabledPlugins["x@y"]]' "$r")" '[true,true]'
+  eq "re-render restores a removed compass hook" "$(jq '[.hooks.PreToolUse[].hooks[].command | select(test("pin-check"))] | length' "$r")" 1
+  eq "re-render never carries a widened allow list" "$(jq '.permissions.allow | index("Bash(*)")' "$r")" null
+  eq "re-render restores the deny list" "$(jq '.permissions.deny | length' "$r")" "$(jq '.permissions.deny | length' "$ROOT/claude/settings.json")"
+  r2="$(jq -S . "$r")"; "$PROFILE" --settings-file >/dev/null
+  eq "re-render is idempotent (no duplicated hooks)" "$(jq -S . "$r")" "$r2"
+  printf '[1,2]\n' >"$COMPASS_SETTINGS_MERGED"
+  r="$("$PROFILE" --settings-file)"; eq "a corrupt previous file is ignored, not fatal" "$(jq -r 'type' "$r")" object
   rm -f "$COMPASS_SETTINGS_MERGED"
 else no "jq required for the settings-render checks"; fi
 echo "user config + env still beat the user's own profile (they are trusted):"

@@ -56,9 +56,32 @@ settings_file() {
     echo "compass profile: jq missing — using shipped settings (no overlay, hooks fail open)" >&2
     echo "$shipped"; return
   fi
+  local prev="${COMPASS_SETTINGS_PRESERVE_FROM:-$merged}"   # drift passes the live file
   { if [ -f "$overlay" ]; then jq -s '.[0] * .[1]' "$shipped" "$overlay"; else cat "$shipped"; fi; } \
-    | render >"$merged.tmp" && mv "$merged.tmp" "$merged" || { rm -f "$merged.tmp"; echo "$shipped"; return; }
+    | render | carry_over "$prev" >"$merged.tmp" && mv "$merged.tmp" "$merged" || { rm -f "$merged.tmp"; echo "$shipped"; return; }
   echo "$merged"
+}
+
+# Settings JSON on stdin + the previously installed file → the new settings plus what other
+# tools wrote into the old one (Claude Code, terminal integrations, plugin toggles): hooks
+# that are not compass's, top-level keys and object entries the new render does not define.
+# Compass's values win every conflict, and permissions are never carried, so a re-render can
+# drop an entry another tool wrote but can never widen an allowlist.
+# ponytail: "not compass's" = the command does not run from .claude/hooks/; key-level merge only.
+carry_over() {
+  [ -f "$1" ] && jq -e 'type == "object"' "$1" >/dev/null 2>&1 || { cat; return; }
+  jq --slurpfile prev "$1" --arg re '[.]claude/hooks/' '
+    $prev[0] as $old
+    | ($old | with_entries(select(.key != "permissions"))) + .
+    | reduce ($old | to_entries[] | select(.key != "hooks" and .key != "permissions"
+        and (.value | type) == "object")) as $e (.;
+        if (.[$e.key] | type) == "object" then .[$e.key] = ($e.value + .[$e.key]) else . end)
+    | reduce (($old.hooks // {}) | to_entries[]) as $h (.;
+        ([(.hooks[$h.key] // [])[].hooks[]?.command]) as $have
+        | ($h.value | map(.hooks |= map(select(((.command // "") | test($re) | not)
+            and ((.command // "") as $c | $have | index($c) | not))))
+            | map(select(.hooks | length > 0))) as $foreign
+        | if ($foreign | length) > 0 then .hooks[$h.key] = ((.hooks[$h.key] // []) + $foreign) else . end)'
 }
 
 show() {

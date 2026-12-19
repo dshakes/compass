@@ -5,6 +5,15 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Re-rendering settings no longer drops what other tools wrote.** With an overlay or a fail-closed
+  profile, `~/.claude/settings.json` is a rendered file that Claude Code, terminal integrations and
+  plugin toggles also write to; `compass profile` and the installer used to overwrite it from scratch.
+  Foreign hooks, keys and plugin entries are now carried over; compass's values win conflicts and
+  permissions are never carried. `compass drift` compares against the same render, so a release that
+  adds a hook now shows up as drift until you re-render (previously it could sit unregistered).
+
 ## [2.6.0] - 2026-12-18
 
 ### Added

@@ -45,11 +45,13 @@ for n in settings.json CLAUDE.md statusline.sh agents commands skills workflows 
     # an overlay or a fail_closed profile renders settings.json into settings.merged.json;
     # it is generated, so re-render what it SHOULD be now and compare content, not path.
     elif [ "$n" = settings.json ] && [ "$(abspath "$tgt")" = "$(abspath "$REPO/claude/settings.merged.json" 2>/dev/null)" ]; then
+      norm='if .hooks then .hooks |= map_values(sort_by(tojson)) else . end'
       exp_dir="$(mktemp -d)"
-      exp="$(COMPASS_SETTINGS_MERGED="$exp_dir/settings.merged.json" "$REPO/scripts/compass-profile.sh" --settings-file 2>/dev/null)"
+      exp="$(COMPASS_SETTINGS_MERGED="$exp_dir/settings.merged.json" COMPASS_SETTINGS_PRESERVE_FROM="$t" "$REPO/scripts/compass-profile.sh" --settings-file 2>/dev/null)"
       if [ -z "$exp" ] || [ ! -f "$exp" ]; then
         warn "$n: linked to settings.merged.json but the expected settings could not be rendered"
-      elif cmp -s "$exp" "$t"; then
+      # hook groups for one event run in parallel, so their order is not drift
+      elif cmp -s <(jq -S "$norm" "$exp" 2>/dev/null) <(jq -S "$norm" "$t" 2>/dev/null); then
         ok "$n: linked to the rendered profile settings (settings.merged.json, current)"
       else
         drift "$n: settings.merged.json is stale for the current settings/overlay/profile — run 'compass profile <name>' or re-run the installer"

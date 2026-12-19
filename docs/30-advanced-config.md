@@ -76,6 +76,13 @@ and SessionStart hooks are left alone, because blocking at those points can't un
 anything. `compass doctor` checks that the rendered settings carry the field and that
 your `claude` is new enough to honor it.
 
+The rendered file (`claude/settings.merged.json`, used whenever there is a personal overlay or a
+fail-closed profile) is also what Claude Code and other tools write into: a terminal's notification
+hooks, plugin toggles, preferences. A re-render keeps those. It carries over hooks that do not run
+from `.claude/hooks/`, top-level keys and object entries the new render does not define. Compass's
+values win every conflict, and `permissions` is never carried, so a re-render cannot widen an allow
+list. `compass drift` compares against the same result and ignores hook order.
+
 ## One policy, three harnesses
 
 | | Claude Code | Codex CLI | Gemini CLI |
