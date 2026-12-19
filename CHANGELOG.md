@@ -5,6 +5,12 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Verified
+
+- **Flow gate on Codex CLI, live.** In a real `codex exec` session (0.179.0) a `curl` fetch tainted
+  the session and the upload that followed was denied under `flow_enforce=1`. The Gemini adapter is
+  still verified only as far as hook registration: the account available could not run the model.
+
 ### Fixed
 
 - **Recursive-delete guard judges each command in a chain on its own.** A chain such as
