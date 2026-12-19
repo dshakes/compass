@@ -76,6 +76,18 @@ and SessionStart hooks are left alone, because blocking at those points can't un
 anything. `compass doctor` checks that the rendered settings carry the field and that
 your `claude` is new enough to honor it.
 
+The rendered file (`claude/settings.merged.json`, used whenever there is a personal overlay or a
+fail-closed profile) is also written by Claude Code and other programs. A re-render keeps only an
+allowlist from it: display and notification preferences, and plugins switched **off**. Everything
+else is dropped: hooks, `env`, credential and MCP keys, permissions. That includes anything a
+prompt-injected agent wrote there, because the file is how such a write would persist. What was
+dropped is printed, and the previous file is kept in `~/.compass/backups/` (owner-only).
+
+To keep another program's hook (a terminal integration, say), put it in `claude/settings.local.json`.
+Hooks in the overlay are added to compass's for that event, not substituted for them.
+`compass drift` compares the installed file with that render and names any hook or key it would not
+produce.
+
 ## One policy, three harnesses
 
 | | Claude Code | Codex CLI | Gemini CLI |
