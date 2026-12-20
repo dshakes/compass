@@ -616,8 +616,8 @@ Looked for, not found — with the caveat above:
   ([37](37-tool-pinning.md)); static by default, so a remote server's description change needs
   `--live`.
 - **Flow rules in other harnesses' hooks** — adapters shipped ([36](36-flow-gate.md)); their hooks
-  can deny but not ask. The Codex adapter has denied an upload in a real session; the Gemini one
-  has only been seen registering, not gating a tool call.
+  can deny but not ask. Both the Codex and Gemini adapters have denied an upload in a real
+  session.
 - **Mutation-testing gate for agent-written tests** — shipped as `compass mutate`
   ([38](38-mutation-gate.md)): text-level, report-only by default. No primary source for the size
   of the effect on agent-written tests was verified; the tool measures, it does not claim one.

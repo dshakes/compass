@@ -141,7 +141,7 @@ The adapter only renames events and tools and maps the outcome; the policy is un
 | Gated before | Bash, WebFetch, MCP | Bash, MCP | shell, `web_fetch`, MCP |
 | `flow_enforce=1` | asks you | **denies** (`ask` is unsupported) | **denies** (`decision: "deny"`) |
 | Warn mode | model-visible context | model-visible context | message to you (`systemMessage`); BeforeTool has no model-visible field |
-| Verified | fixtures, plus a real headless session: a web read tainted it and the upload that followed was refused under `flow_enforce=1` | fixtures, plus a real `codex exec` session: a `curl` fetch tainted it and the upload that followed was **denied** under `flow_enforce=1` | fixtures + hook registration in a real CLI run; a tool call through it is **UNVERIFIED live** (the account used could not run the model) |
+| Verified | fixtures, plus a real headless session: a web read tainted it and the upload that followed was refused under `flow_enforce=1` | fixtures, plus a real `codex exec` session: a `curl` fetch tainted it and the upload that followed was **denied** under `flow_enforce=1` | fixtures, plus a real headless `gemini` session (0.74.1, extension linked): a `curl` fetch tainted it and the upload that followed was **blocked** under `flow_enforce=1` |
 
 Where a harness cannot ask, the denial says how to proceed: `compass flow allow HOST` for a host,
 or run the command yourself, or `compass profile standard`. Not observed means not gated too: Codex
